@@ -1,7 +1,6 @@
 <!DOCTYPE html>
 <html lang="ru"><head><meta charset="utf-8"><title>Elite 1987 в браузере</title>
-<!-- Исходник страницы. elite.html в корне репозитория собирается из неё командой ./build.sh elite.bin -->
-<meta name="claude:search" content="Эмулятор IBM PC на WebAssembly для DOS-игры Elite 1987 года. Игрок открывает свой файл elite.bin и играет прямо на странице: CGA-графика, звук динамика, клавиатура, мышь, геймпад, сохранения в браузере. Выглядит как бежевый монитор 80-х на тёмно-красном фоне. Ретро-игра, DOS emulator, космический симулятор.">
+<!-- Исходник страницы: build.sh вставляет в неё WASM с игрой и получает elite.html -->
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=PT+Sans:wght@400;700&display=swap">
 <style>
@@ -25,7 +24,7 @@ canvas{display:block;width:100%;height:100%;image-rendering:pixelated;touch-acti
 h1{font:400 clamp(12px,2vw,17px)/1.3 "Press Start 2P",monospace;margin:0}
 .led{display:flex;align-items:center;gap:8px;font-size:14px}.led i{width:12px;height:12px;border-radius:50%;background:#6b2320}.led.on i{background:#39d353}
 #cover{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:14px;text-align:center;padding:16px;background:#000;color:#fff}
-#cover p{margin:0;max-width:44ch}#cover.drag{background:#0000aa}
+#cover p{margin:0;max-width:44ch}
 #cover strong{font:400 clamp(13px,2.4vw,20px)/1.5 "Press Start 2P",monospace;color:var(--yel)}
 #err{color:#ff8a8a}
 #hint{position:absolute;left:50%;top:14px;translate:-50% 0;width:max-content;max-width:92%;padding:8px 14px;border-radius:6px;background:var(--case);color:var(--dark);text-align:center;pointer-events:none}
@@ -35,15 +34,15 @@ h1{font:400 clamp(12px,2vw,17px)/1.3 "Press Start 2P",monospace;margin:0}
 </style>
 <main>
 <div class="mon"><div id="wrap"><div class="tube"><canvas id="scr" width="320" height="200" tabindex="0" aria-label="Экран игры"></canvas>
-<div id="cover"><strong id="ttl">Выберите игру</strong><p id="msg">Нужен файл <b>elite.bin</b>: распакованный образ памяти игры. Можно перетащить его сюда. Файл остаётся в этом браузере и никуда не отправляется.</p><p id="err" hidden></p>
-<button id="pick">Выбрать файл</button><input type="file" id="file" accept=".bin" hidden></div><div id="hint" role="status" hidden></div></div></div>
+<div id="cover"><strong id="ttl">Elite, 1987</strong><p id="msg">Игра на месте. Нажмите «Запустить».</p><p id="err" hidden></p>
+<button id="pick">Запустить</button></div><div id="hint" role="status" hidden></div></div></div>
 <div class="brand"><h1>Elite 1987</h1><span class="led" id="led"><i></i><span id="stat">Выключен</span></span></div></div>
 <div class="bar">
 <button id="full">Во весь экран</button>
 <select id="speed" aria-label="Скорость процессора"><option value="330">XT, 4,77 МГц</option><option value="700" selected>Турбо XT, 8 МГц</option><option value="1800">AT 286</option><option value="4500">Быстрый 386</option></select>
 <label class="b"><input type="checkbox" id="snd" checked>Звук</label>
 <label class="b"><input type="checkbox" id="mou">Захват мыши</label>
-<button id="reset">Перезагрузить</button><button id="other">Другой файл</button>
+<button id="reset">Перезагрузить</button>
 </div>
 
 <style>
@@ -71,7 +70,7 @@ summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:
 <div><h2>Мышь и геймпад</h2><p>В меню Esc на станции выберите M для мыши или J для джойстика. На вопрос «IBM или Amstrad» ответьте I.</p><p>Для мыши включите «Захват мыши» и щёлкните по экрану. Отпустить её можно клавишей Esc, а меню игры при этом открывает клавиша Ё (`).</p></div>
 <div><h2>Пауза в полёте</h2><p>Esc останавливает игру. То же делает клавиша Ё (`), она под Esc: в полном экране Esc может забрать браузер. Пробел продолжает полёт, A завершает его. S переключает звук, D меняет плавность руля, Y переворачивает вертикаль, F1–F10 задают частоту кадров.</p></div>
 </div></section>
-<script src="core.js"></script>
+<script>window.PC_WASM="@WASM@";</script>
 <script>{
 const $=i=>document.getElementById(i);
 // ---------- клавиши ----------
@@ -89,8 +88,7 @@ let idb=null;const open=new Promise(r=>{try{const q=indexedDB.open('elite1987',1
 const get=k=>new Promise(r=>{if(!idb)return r();try{const q=idb.transaction('kv').objectStore('kv').get(k);q.onsuccess=()=>r(q.result);q.onerror=()=>r()}catch{r()}});
 const put=(k,v)=>{try{idb&&idb.transaction('kv','readwrite').objectStore('kv').put(v,k)}catch{}};
 // ---------- машина ----------
-const inside=!!window.GAME_INSIDE; // сборка ./build.sh elite.bin: игра уже в WASM
-let E=null,game=null,on=false,last=0,fver=0,saves={};
+let E=null,on=false,last=0,fver=0,saves={};
 const U=()=>new Uint8Array(E.memory.buffer);
 const ctx=$('scr').getContext('2d'),img=ctx.createImageData(320,200);
 const down=new Set();
@@ -102,7 +100,7 @@ function putFiles(){for(let i=0;i<E.fileCount();i++)if(E.fileName(i))E.fileDel(i
 function pullFiles(){fver=E.filesVer();saves={};const m=U();for(let i=0;i<E.fileCount();i++){let p=E.fileName(i);if(!p)continue;let n='';while(m[p])n+=String.fromCharCode(m[p++]);const l=E.fileLen(i),d=E.fileData(i);if(l)saves[n]=m.slice(d,d+l)}put('files',saves);listSaves()}
 function listSaves(){const u=$('saves');u.textContent='';const ns=Object.keys(saves);
  for(const n of ns){const li=document.createElement('li'),s=document.createElement('span'),b=document.createElement('button');s.textContent=n;b.textContent='Удалить';b.onclick=()=>{if(b.dataset.q){delete saves[n];put('files',saves);if(E)putFiles();listSaves()}else{b.dataset.q=1;b.textContent='Точно удалить?'}};li.append(s,b);u.append(li)}
- if(!ns.length){const li=document.createElement('li');li.textContent='Пока пусто';u.append(li)}$('exp').hidden=!ns.length||!dl}
+ if(!ns.length){const li=document.createElement('li');li.textContent='Пока пусто';u.append(li)}$('exp').hidden=!ns.length}
 // ---------- звук ----------
 let ac=null,node=null,at=0;
 function audioOn(){if(!ac)try{ac=new AudioContext();const h=ac.createBiquadFilter(),l=ac.createBiquadFilter(),g=ac.createGain();h.type='highpass';h.frequency.value=40;l.type='lowpass';l.frequency.value=6500;g.gain.value=.16;h.connect(l).connect(g).connect(ac.destination);node=h}catch{ac=null}if(ac)ac.resume().catch(()=>{})}
@@ -114,20 +112,15 @@ function frame(t){if(!on)return;const dt=Math.max(0,Math.min(50,t-last));last=t;
  if(E.filesVer()!==fver)pullFiles();
  if(E.state()){off('Игра завершена','Вы вышли в DOS. Можно запустить снова.');return}requestAnimationFrame(frame)}
 function led(s,b){$('stat').textContent=s;$('led').classList.toggle('on',b)}
-function off(t,m){on=false;down.clear();led('Выключен',false);$('ttl').textContent=t;$('msg').textContent=m;$('pick').textContent=game?'Запустить':'Выбрать файл';$('err').hidden=true;$('cover').hidden=false}
+function off(t,m){on=false;down.clear();led('Выключен',false);$('ttl').textContent=t;$('msg').textContent=m;$('err').hidden=true;$('cover').hidden=false}
 async function start(){try{await loadCore()}catch(e){return fail('Браузер не запустил WebAssembly: '+e.message)}
  audioOn();E.audioRate(ac?ac.sampleRate:48000);
- const at0=E.boot();if(!inside)U().set(game,at0);
+ E.boot();
  E.speed(+$('speed').value);putFiles();$('cover').hidden=true;led('Работает',true);$('scr').focus({preventScroll:true});if(!on){on=true;last=performance.now();requestAnimationFrame(frame)}}
-function fail(m){$('err').textContent=m;$('err').hidden=false;$('cover').hidden=false;$('pick').textContent='Выбрать файл'}
-// ---------- файл игры ----------
-const loadGame=b=>b.length===98592&&[0x8C,0xD8,0x50,0x33,0xDB,0x53].every((x,i)=>b[i]===x)?b:null; // размер и первые команды игры
-async function insert(f){if(!f||inside)return;const g=f.size===98592&&loadGame(new Uint8Array(await f.arrayBuffer()));if(!g)return fail('Это не elite.bin. Нужен распакованный образ памяти игры, 98 592 байта.');game=g;put('exe',game);start()}
+function fail(m){$('err').textContent=m;$('err').hidden=false;$('cover').hidden=false;}
 // ---------- события ----------
-$('pick').onclick=()=>game?start():$('file').click();$('file').onchange=e=>{insert(e.target.files[0]);e.target.value=''};
-const cv=$('cover');addEventListener('dragover',e=>{e.preventDefault();cv.classList.add('drag')});addEventListener('dragleave',()=>cv.classList.remove('drag'));addEventListener('drop',e=>{e.preventDefault();cv.classList.remove('drag');insert(e.dataTransfer.files[0])});
-$('other').onclick=()=>{game=null;off('Выберите игру','Нужен файл elite.bin. Сохранения не пропадут.')};
-$('reset').onclick=()=>{if(game)start()};
+$('pick').onclick=start;
+$('reset').onclick=start;
 $('speed').onchange=e=>{if(E)E.speed(+e.target.value);try{localStorage.eliteSpeed=e.target.value}catch{}$('scr').focus({preventScroll:true})};
 try{if(localStorage.eliteSpeed)$('speed').value=localStorage.eliteSpeed}catch{}if(!$('speed').value)$('speed').value='700';
 $('snd').onchange=()=>$('scr').focus({preventScroll:true});
@@ -149,10 +142,10 @@ addEventListener('mousemove',e=>{if(locked())E.mouseMove(e.movementX*2,e.movemen
 for(const n of['mousedown','mouseup'])addEventListener(n,e=>{if(!locked())return;const b=e.button===2?2:1;mb=n==='mousedown'?mb|b:mb&~b;E.mouseBtn(mb)});
 $('scr').oncontextmenu=e=>e.preventDefault();
 // ---------- копия сохранений ----------
-let dl=null;if(window.claude?.use)window.claude.use('downloads').then(d=>{dl=d;listSaves()}).catch(()=>{});else dl={async save({filename,data}){const a=document.createElement('a'),u=URL.createObjectURL(new Blob([data],{type:'application/json'}));a.href=u;a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(u),5000)}};
-$('exp').onclick=async()=>{const o={};for(const n in saves)o[n]=btoa(String.fromCharCode(...saves[n].subarray(0,20480)));try{await dl.save({filename:'elite-saves.json',data:JSON.stringify(o)});$('smsg').textContent='Копия готова.'}catch{$('smsg').textContent='Копия не сохранена.'}};
+function save(name,data){const a=document.createElement('a'),u=URL.createObjectURL(new Blob([data],{type:'application/json'}));a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),5000)}
+$('exp').onclick=()=>{const o={};for(const n in saves)o[n]=btoa(String.fromCharCode(...saves[n]));save('elite-saves.json',JSON.stringify(o));$('smsg').textContent='Копия готова.'};
 $('imp').onclick=()=>$('impf').click();$('impf').onchange=async e=>{try{const o=JSON.parse(await e.target.files[0].text());let n=0;for(const k in o)if(/^[^\\/]{1,8}\.[A-Z0-9]{1,3}$/i.test(k)){saves[k.toUpperCase()]=Uint8Array.from(atob(o[k]),c=>c.charCodeAt(0));n++}put('files',saves);if(E)putFiles();listSaves();$('smsg').textContent='Возвращено файлов: '+n}catch{$('smsg').textContent='Это не копия сохранений.'}e.target.value=''};
-open.then(async()=>{saves=await get('files')||{};const g=inside||await get('exe');game=inside||(g?loadGame(g):null);$('other').hidden=inside;listSaves();if(game)off('Игра на месте','Нажмите «Запустить».')});
+open.then(async()=>{const old=await get('files')||{};saves={...old,...saves};listSaves()});
 listSaves();
 }</script>
 </body></html>

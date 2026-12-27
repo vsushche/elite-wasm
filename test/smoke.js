@@ -1,13 +1,9 @@
-// node test/smoke.js путь/к/elite.bin : запускает игру без экрана и жмёт случайные клавиши
+// node test/smoke.js : запускает игру из elite.html без экрана и жмёт случайные клавиши
 const fs = require('fs'), path = require('path');
-if (!process.argv[2]) { console.error('Укажите elite.bin'); process.exit(2); }
-const js = fs.readFileSync(path.join(__dirname, '../docs/core.js'), 'utf8');
-const wasm = Buffer.from(js.match(/PC_WASM="([^"]+)"/)[1], 'base64');
+const html = fs.readFileSync(path.join(__dirname, '../elite.html'), 'utf8');
+const wasm = Buffer.from(html.match(/PC_WASM="([^"]+)"/)[1], 'base64');
 const E = new WebAssembly.Instance(new WebAssembly.Module(wasm)).exports;
-const game = fs.readFileSync(process.argv[2]);
-if (game.length !== 98592) { console.error('Это не elite.bin'); process.exit(1); }
-const at = E.boot();
-new Uint8Array(E.memory.buffer).set(game, at);
+E.boot();
 E.speed(700);
 let time = 0;
 const run = ms => { time += ms; for (let t = 0; t < ms; t += 10) { E.run(10000); E.audioClear(); } };

@@ -3,7 +3,7 @@ name: Сборка
 on:
   push:
     branches: [main]
-    paths: ['src/**', 'docs/index.html', 'test/**', 'build.sh', 'elite.bin', '.github/workflows/build.yml']
+    paths: ['src/**', 'test/**', 'build.sh', 'elite.bin', '.github/workflows/build.yml']
   workflow_dispatch:
 
 permissions:
@@ -25,16 +25,14 @@ jobs:
           sudo apt-get install -yq clang lld
           clang --version
       - name: Сборка
-        run: |
-          sh build.sh
-          sh build.sh elite.bin
+        run: sh build.sh
       - name: Тест
-        run: node test/smoke.js elite.bin
+        run: node test/smoke.js
       - name: Сохранить сборку
         run: |
-          git add docs/core.js elite.html
+          git add elite.html
           if git diff --cached --quiet; then echo 'Сборка не изменилась'; exit 0; fi
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git commit -m 'Rebuild core.js and elite.html'
+          git commit -m 'Rebuild elite.html'
           git push

@@ -1,6 +1,5 @@
 pc.wasm
 game.h
-core.tmp
 # Старые форматы и файлы сохранений
 *.img
 *.IMG
