@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8"><title>Elite 1987 в браузере</title>
+<meta name="claude:search" content="Эмулятор IBM PC на WebAssembly для DOS-игры Elite 1987 года. Игрок открывает свой образ диска .img или ELITE.EXE и играет прямо на странице: CGA-графика, звук динамика, клавиатура, мышь, геймпад, сохранения в браузере. Выглядит как бежевый монитор 80-х на тёмно-красном фоне. Ретро-игра, DOS emulator, космический симулятор.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=PT+Sans:wght@400;700&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#4a0a0d;--deep:#2c0507;--ink:#fff3dc;--case:#d8ccb0;--edge:#a89a7a;--dark:#2b261c;--yel:#ffff55}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "PT Sans",Verdana,sans-serif;overflow-x:clip}
+button,select,label.b{font:700 15px/1.2 "PT Sans",Verdana,sans-serif;color:var(--dark);background:var(--case);border:0;border-bottom:4px solid var(--edge);border-radius:6px;min-height:44px;padding:8px 14px;cursor:pointer}
+button:active,button.on{border-bottom-width:1px;translate:0 3px;background:var(--yel)}
+label.b{display:inline-flex;align-items:center;gap:8px}label.b input{width:18px;height:18px;margin:0;accent-color:#aa0000}
+:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
+h2{font:400 15px/1.5 "Press Start 2P",monospace;margin:0 0 12px;color:var(--yel)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+main{max-width:1240px;margin:0 auto;padding:16px}
+.mon{width:min(100%,calc((100svh - 205px)*1.42));min-width:min(100%,460px);margin:0 auto;background:var(--case);border-radius:18px 18px 10px 10px;padding:clamp(10px,2.6vw,30px) clamp(10px,2.6vw,30px) 0;box-shadow:inset 0 3px 0 #efe6cf,inset 0 -6px 0 var(--edge),0 18px 0 -6px var(--deep)}
+.tube{position:relative;aspect-ratio:4/3;background:#000;border-radius:14px;border:clamp(6px,1.2vw,14px) solid #1c1914;overflow:hidden}
+canvas{display:block;width:100%;height:100%;image-rendering:pixelated;touch-action:none}
+.brand{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 4px 16px;color:var(--dark)}
+h1{font:400 clamp(12px,2vw,17px)/1.3 "Press Start 2P",monospace;margin:0}
+.led{display:flex;align-items:center;gap:8px;font-size:14px}.led i{width:12px;height:12px;border-radius:50%;background:#6b2320}.led.on i{background:#39d353}
+#cover{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:14px;text-align:center;padding:16px;background:#000;color:#fff}
+#cover p{margin:0;max-width:44ch}#cover.drag{background:#0000aa}
+#cover strong{font:400 clamp(13px,2.4vw,20px)/1.5 "Press Start 2P",monospace;color:var(--yel)}
+#err{color:#ff8a8a}
+.bar{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin:26px 0 30px}
+#wrap:fullscreen{background:#000;display:grid;place-items:center}
+#wrap:fullscreen .tube{height:100vh;width:auto;max-width:100vw;border:0;border-radius:0}
+</style>
+<main>
+<div class="mon"><div id="wrap"><div class="tube"><canvas id="scr" width="640" height="200" tabindex="0" aria-label="Экран игры"></canvas>
+<div id="cover"><strong id="ttl">Вставьте диск</strong><p id="msg">Выберите свой образ <b>elite.img</b> или файл <b>ELITE.EXE</b>. Можно перетащить его сюда. Файл остаётся в этом браузере и никуда не отправляется.</p><p id="err" hidden></p>
+<button id="pick">Выбрать файл</button><input type="file" id="file" hidden></div></div></div>
+<div class="brand"><h1>Elite 1987</h1><span class="led" id="led"><i></i><span id="stat">Выключен</span></span></div></div>
+<div class="bar">
+<button id="full">Во весь экран</button>
+<select id="speed" aria-label="Скорость процессора"><option value="330">XT, 4,77 МГц</option><option value="700" selected>Турбо XT, 8 МГц</option><option value="1800">AT 286</option><option value="4500">Быстрый 386</option></select>
+<label class="b"><input type="checkbox" id="snd" checked>Звук</label>
+<label class="b"><input type="checkbox" id="mou">Захват мыши</label>
+<button id="reset">Перезагрузить</button><button id="other">Другой диск</button>
+</div>
+
+<style>
+.pads{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:26px 32px}
+.keys{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:8px}
+.k{display:flex;align-items:center;gap:9px;text-align:left;padding:6px 10px;font-weight:400;user-select:none;-webkit-user-select:none;touch-action:none;line-height:1.15}
+.k b{flex:none;min-width:26px;text-align:center;font-size:16px}
+.cross{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;max-width:330px}
+.cross .k{justify-content:center;flex-direction:column;gap:2px;min-height:62px;text-align:center;font-size:14px}
+section.dk{background:var(--deep);margin-top:34px;padding:26px 16px 34px}.in{max-width:1208px;margin:0 auto}
+.row{display:flex;gap:5px;justify-content:center;margin-top:5px}.row .k{flex:1 1 0;max-width:64px;justify-content:center;padding:4px 0;font-weight:700}
+summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:26px 40px}
+.cols p{margin:0 0 12px;max-width:65ch}ul{list-style:none;margin:0 0 14px;padding:0}li{display:flex;align-items:center;gap:10px;padding:4px 0;border-bottom:1px solid #6a2023}li span{flex:1}
+</style>
+<div class="pads">
+<div><h2>Полёт</h2><div class="cross" id="cross"></div></div>
+<div><h2>Бой и прыжки</h2><div class="keys" id="fight"></div></div>
+<div><h2>Экраны</h2><div class="keys" id="fn"></div></div>
+</div>
+<details id="kb"><summary>Полная клавиатура, чтобы набрать имя файла</summary><div id="rows"></div></details>
+</main>
+<section class="dk"><div class="in cols">
+<div><h2>Сохранения</h2><p>На станции нажмите Esc, затем S, введите имя и Enter. Загрузка там же: L, имя, Enter. Страница запоминает файлы в этом браузере.</p><ul id="saves"></ul><div class="bar" style="justify-content:flex-start;margin:0"><button id="exp" hidden>Скачать копию</button><button id="imp">Вернуть из копии</button><input type="file" id="impf" accept=".json" hidden></div><p id="smsg" role="status"></p></div>
+<div><h2>Мышь и геймпад</h2><p>В меню Esc на станции выберите M для мыши или J для джойстика. На вопрос «IBM или Amstrad» ответьте I.</p><p>Для мыши включите «Захват мыши» и щёлкните по экрану. Отпустить её можно клавишей Esc.</p></div>
+<div><h2>Пауза в полёте</h2><p>Esc останавливает игру. Пробел продолжает полёт, A завершает его. S переключает звук, D меняет плавность руля, Y переворачивает вертикаль, F1–F10 задают частоту кадров.</p></div>
+</div></section>
+<script src="core.js"></script>
+<script>{
+const $=i=>document.getElementById(i);
+// ---------- клавиши ----------
+const SC={Escape:1,Minus:12,Equal:13,Backspace:14,Tab:15,BracketLeft:26,BracketRight:27,Enter:28,NumpadEnter:28,ControlLeft:29,ControlRight:29,Semicolon:39,Quote:40,Backquote:41,ShiftLeft:42,Backslash:43,Comma:51,Period:52,Slash:53,ShiftRight:54,NumpadMultiply:55,AltLeft:56,Space:57,CapsLock:58,ArrowUp:72,ArrowLeft:75,ArrowRight:77,ArrowDown:80,Numpad8:72,Numpad4:75,Numpad6:77,Numpad2:80,NumpadSubtract:74,NumpadAdd:78};
+'1234567890'.split('').forEach((c,i)=>SC['Digit'+c]=2+i);
+[['QWERTYUIOP',16],['ASDFGHJKL',30],['ZXCVBNM',44]].forEach(([r,b])=>[...r].forEach((c,i)=>SC['Key'+c]=b+i));
+for(let i=1;i<11;i++)SC['F'+i]=58+i;
+const cap=([c,l,t])=>`<button class="k" data-c="${c}"><b>${l}</b>${t||''}</button>`;
+$('cross').innerHTML=[['Comma',',','медленнее'],['ArrowUp','↑','вниз носом'],['Period','.','быстрее'],['ArrowLeft','←','крен'],['Space','Пробел','огонь'],['ArrowRight','→','крен'],['Escape','Esc','пауза, диск'],['ArrowDown','↓','вверх носом'],['Enter','Enter','ввод']].map(cap).join('');
+$('fight').innerHTML=[['KeyT','T','взвести ракету'],['KeyM','M','пуск ракеты'],['KeyU','U','снять ракету'],['KeyI','I','опознать цель'],['KeyE','E','ECM'],['KeyB','B','бомба, купить'],['KeyJ','J','быстрый ход'],['KeyH','H','гиперпрыжок'],['KeyG','G','другая галактика'],['KeyC','C','автостыковка'],['KeyS','S','продать'],['KeyL','L','анти-ECM']].map(cap).join('');
+$('fn').innerHTML=[['F1','F1','взлёт, вид вперёд'],['F2','F2','продажа, назад'],['F3','F3','покупка, влево'],['F4','F4','оснащение, вправо'],['F5','F5','карта галактики'],['F6','F6','ближняя карта'],['F7','F7','о системе'],['F8','F8','цены'],['F9','F9','командир'],['F10','F10','трюм']].map(cap).join('');
+$('rows').innerHTML=['1234567890','QWERTYUIOP','ASDFGHJKL','ZXCVBNM'].map(r=>'<div class="row">'+[...r].map(c=>cap([(c>='A'?'Key':'Digit')+c,c])).join('')+'</div>').join('')+'<div class="row">'+cap(['Backspace','⌫'])+cap(['Enter','↵'])+'</div>';
+// ---------- хранилище ----------
+let idb=null;const open=new Promise(r=>{try{const q=indexedDB.open('elite1987',1);q.onupgradeneeded=()=>q.result.createObjectStore('kv');q.onsuccess=()=>{idb=q.result;r()};q.onerror=()=>r()}catch{r()}});
+const get=k=>new Promise(r=>{if(!idb)return r();try{const q=idb.transaction('kv').objectStore('kv').get(k);q.onsuccess=()=>r(q.result);q.onerror=()=>r()}catch{r()}});
+const put=(k,v)=>{try{idb&&idb.transaction('kv','readwrite').objectStore('kv').put(v,k)}catch{}};
+// ---------- машина ----------
+let E=null,exe=null,on=false,last=0,fver=0,saves={};
+const U=()=>new Uint8Array(E.memory.buffer);
+const ctx=$('scr').getContext('2d'),img=ctx.createImageData(640,200);
+const down=new Set();
+const press=(c,d)=>{const s=SC[c];if(!s||!on)return;if(d){if(down.has(s))return;down.add(s);E.key(s)}else if(down.delete(s))E.key(s|128)};
+const release=()=>{for(const s of down)E.key(s|128);down.clear();document.querySelectorAll('.k.on').forEach(b=>b.classList.remove('on'))};
+const loadCore=async()=>{if(E)return;const b=Uint8Array.from(atob(window.PC_WASM),c=>c.charCodeAt(0));E=(await WebAssembly.instantiate(b)).instance.exports};
+function putFiles(){for(let i=0;i<E.fileCount();i++)if(E.fileName(i))E.fileDel(i);
+ for(const n in saves){const d=saves[n],i=E.fileNew(d.length);if(i<0)break;const m=U(),p=E.fileNameBuf(i);for(let k=0;k<13;k++)m[p+k]=n.charCodeAt(k)||0;m.set(d.subarray(0,E.fileLen(i)),E.fileData(i))}fver=E.filesVer()}
+function pullFiles(){fver=E.filesVer();saves={};const m=U();for(let i=0;i<E.fileCount();i++){let p=E.fileName(i);if(!p)continue;let n='';while(m[p])n+=String.fromCharCode(m[p++]);const l=E.fileLen(i),d=E.fileData(i);if(l)saves[n]=m.slice(d,d+l)}put('files',saves);listSaves()}
+function listSaves(){const u=$('saves');u.textContent='';const ns=Object.keys(saves);
+ for(const n of ns){const li=document.createElement('li'),s=document.createElement('span'),b=document.createElement('button');s.textContent=n;b.textContent='Удалить';b.onclick=()=>{if(b.dataset.q){delete saves[n];put('files',saves);if(E)putFiles();listSaves()}else{b.dataset.q=1;b.textContent='Точно удалить?'}};li.append(s,b);u.append(li)}
+ if(!ns.length){const li=document.createElement('li');li.textContent='Пока пусто';u.append(li)}$('exp').hidden=!ns.length||!dl}
+// ---------- звук ----------
+let ac=null,node=null,at=0;
+function audioOn(){if(!ac)try{ac=new AudioContext();const h=ac.createBiquadFilter(),l=ac.createBiquadFilter(),g=ac.createGain();h.type='highpass';h.frequency.value=40;l.type='lowpass';l.frequency.value=6500;g.gain.value=.16;h.connect(l).connect(g).connect(ac.destination);node=h}catch{ac=null}if(ac)ac.resume().catch(()=>{})}
+function sound(){const n=E.audioLen();if(ac&&ac.state==='running'&&n&&$('snd').checked){const b=ac.createBuffer(1,n,ac.sampleRate);b.copyToChannel(new Float32Array(E.memory.buffer,E.audio(),n),0);const t=ac.currentTime;if(at<t+.005||at>t+.25)at=t+.05;const s=ac.createBufferSource();s.buffer=b;s.connect(node);s.start(at);at+=n/ac.sampleRate}E.audioClear()}
+// ---------- цикл ----------
+function pads(){let g=null;try{g=[...navigator.getGamepads()].find(p=>p&&p.connected)}catch{}if(!g){E.joy(0,600,600,0);return}const ax=v=>Math.round(600+(Math.abs(v)<.12?0:v)*560);E.joy(1,ax(g.axes[0]||0),ax(g.axes[1]||0),(g.buttons[0]?.pressed?1:0)|(g.buttons[1]?.pressed?2:0))}
+function frame(t){if(!on)return;const dt=Math.max(0,Math.min(50,t-last));last=t;pads();E.run(Math.round(dt*1000));sound();
+ img.data.set(new Uint8Array(E.memory.buffer,E.screen(),512000));ctx.putImageData(img,0,0);
+ if(E.filesVer()!==fver)pullFiles();
+ if(E.state()){off('Игра завершена','Вы вышли в DOS. Диск остался в дисководе.');return}requestAnimationFrame(frame)}
+function led(s,b){$('stat').textContent=s;$('led').classList.toggle('on',b)}
+function off(t,m){on=false;down.clear();led('Выключен',false);$('ttl').textContent=t;$('msg').textContent=m;$('pick').textContent=exe?'Запустить':'Выбрать файл';$('err').hidden=true;$('cover').hidden=false}
+async function start(){try{await loadCore()}catch(e){return fail('Браузер не запустил WebAssembly: '+e.message)}
+ audioOn();E.audioRate(ac?ac.sampleRate:48000);const d=new Date();E.setClock(d.getHours()*3600+d.getMinutes()*60+d.getSeconds());
+ U().set(exe,E.loadBuf());if(!E.boot(exe.length)){exe=null;return fail('Это не похоже на программу DOS.')}
+ E.speed(+$('speed').value);putFiles();$('cover').hidden=true;led('Работает',true);$('scr').focus({preventScroll:true});if(!on){on=true;last=performance.now();requestAnimationFrame(frame)}}
+function fail(m){$('err').textContent=m;$('err').hidden=false;$('cover').hidden=false;$('pick').textContent='Выбрать файл'}
+// ---------- образ диска ----------
+function unpack(b){const v=new DataView(b.buffer,b.byteOffset,b.length);if(b[0]===0x4D&&b[1]===0x5A)return b;
+ const tries=[0];if(b.length>=512&&v.getUint16(510,true)===0xAA55)for(let i=0;i<4;i++){const s=v.getUint32(454+i*16,true);if(s)tries.push(s*512)}
+ for(const o of tries.reverse()){try{const bps=v.getUint16(o+11,true),spc=b[o+13],res=v.getUint16(o+14,true),nf=b[o+16],re=v.getUint16(o+17,true),tot=v.getUint16(o+19,true)||v.getUint32(o+32,true),spf=v.getUint16(o+22,true);
+  if(bps!==512||!spc||!nf||nf>2||!re||!spf)continue;const fat=o+res*bps,root=fat+nf*spf*bps,data=root+re*32,cs=spc*bps,n=Math.floor((tot*bps-(data-o))/cs),f12=n<4085,end=f12?0xFF8:0xFFF8;
+  const nx=c=>{if(!f12)return v.getUint16(fat+c*2,true);const w=v.getUint16(fat+(c*3>>1),true);return c&1?w>>4:w&0xFFF};
+  const read=(c,len)=>{const out=[];let g=0;while(c>=2&&c<end&&g++<=n){out.push(b.subarray(data+(c-2)*cs,data+(c-1)*cs));c=nx(c)}const r=new Uint8Array(out.reduce((a,x)=>a+x.length,0));let p=0;for(const x of out){r.set(x,p);p+=x.length}return len==null?r:r.subarray(0,len)};
+  const found=[];const walk=(d,dep)=>{for(let i=0;i+32<=d.length&&d[i];i+=32){const a=d[i+11];if(d[i]===0xE5||a&8||d[i]===46)continue;const nm=String.fromCharCode(...d.subarray(i,i+8)).trim()+'.'+String.fromCharCode(...d.subarray(i+8,i+11)).trim(),c=d[i+26]|d[i+27]<<8,l=(d[i+28]|d[i+29]<<8|d[i+30]<<16|d[i+31]<<24)>>>0;if(a&16){if(dep<4)walk(read(c),dep+1)}else found.push([nm,c,l])}};
+  walk(b.subarray(root,data),0);const e=found.find(x=>x[0]==='ELITE.EXE')||found.find(x=>/ELITE.*\.EXE$/.test(x[0]))||found.find(x=>/\.EXE$/.test(x[0]));
+  if(e){for(const x of found)if(/\.CDR$/.test(x[0])&&!saves[x[0]])saves[x[0]]=read(x[1],x[2]).slice();return read(e[1],e[2]).slice()}}catch{}}
+ return null}
+async function insert(f){if(!f)return;if(f.size>64<<20)return fail('Файл слишком большой для дискеты или маленького диска.');const b=new Uint8Array(await f.arrayBuffer()),x=unpack(b);
+ if(!x)return fail('В этом файле не нашлось программы .EXE. Нужен образ диска FAT или сам ELITE.EXE.');if(x.length>262144)return fail('Программа больше 256 КБ: это не та игра.');exe=x;put('exe',x);listSaves();start()}
+// ---------- события ----------
+$('pick').onclick=()=>exe?start():$('file').click();$('file').onchange=e=>{insert(e.target.files[0]);e.target.value=''};
+const cv=$('cover');addEventListener('dragover',e=>{e.preventDefault();cv.classList.add('drag')});addEventListener('dragleave',()=>cv.classList.remove('drag'));addEventListener('drop',e=>{e.preventDefault();cv.classList.remove('drag');insert(e.dataTransfer.files[0])});
+$('other').onclick=()=>{exe=null;off('Вставьте диск','Выберите образ .img или файл ELITE.EXE. Сохранения не пропадут.')};
+$('reset').onclick=()=>{if(exe)start()};
+$('speed').onchange=e=>{if(E)E.speed(+e.target.value);try{localStorage.eliteSpeed=e.target.value}catch{}$('scr').focus({preventScroll:true})};
+try{if(localStorage.eliteSpeed)$('speed').value=localStorage.eliteSpeed}catch{}if(!$('speed').value)$('speed').value='700';
+$('snd').onchange=()=>$('scr').focus({preventScroll:true});
+$('full').onclick=()=>{const w=$('wrap');(document.fullscreenElement?document.exitFullscreen():w.requestFullscreen?w.requestFullscreen():Promise.reject()).then(()=>{$('scr').focus();navigator.keyboard?.lock?.(['Escape']).catch(()=>{})}).catch(()=>{$('full').textContent='Полный экран недоступен'})};
+const field=t=>t&&/^(SELECT|INPUT|SUMMARY)$/.test(t.tagName);
+addEventListener('keydown',e=>{if(!on||!SC[e.code]||e.metaKey||(e.ctrlKey&&e.code!=='ControlLeft'&&e.code!=='ControlRight')||field(e.target))return;if(e.target.tagName==='BUTTON'&&(e.code==='Tab'||e.code==='Enter'||e.code==='Space')&&e.target.matches(':focus-visible'))return;e.preventDefault();if(!e.repeat)press(e.code,true)});
+addEventListener('keyup',e=>{if(on&&SC[e.code]){if(!field(e.target))e.preventDefault();press(e.code,false)}});
+addEventListener('blur',()=>{if(on)release()});document.addEventListener('visibilitychange',()=>{last=performance.now();if(on)release()});
+document.querySelectorAll('.k').forEach(b=>{const c=b.dataset.c;b.addEventListener('pointerdown',e=>{e.preventDefault();try{b.setPointerCapture(e.pointerId)}catch{}b.classList.add('on');audioOn();press(c,true)});for(const n of['pointerup','pointercancel','lostpointercapture'])b.addEventListener(n,()=>{b.classList.remove('on');setTimeout(()=>press(c,false),60)});b.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&b.matches(':focus-visible')&&!e.repeat){press(c,true);setTimeout(()=>press(c,false),120)}});b.oncontextmenu=e=>e.preventDefault()});
+$('scr').addEventListener('pointerdown',()=>{$('scr').focus({preventScroll:true});audioOn();if($('mou').checked&&!document.pointerLockElement){try{$('scr').requestPointerLock()?.catch?.(()=>{})}catch{}}});
+let mb=0;const locked=()=>on&&document.pointerLockElement===$('scr');
+addEventListener('mousemove',e=>{if(locked())E.mouseMove(e.movementX*2,e.movementY*2)});
+for(const n of['mousedown','mouseup'])addEventListener(n,e=>{if(!locked())return;const b=e.button===2?2:1;mb=n==='mousedown'?mb|b:mb&~b;E.mouseBtn(mb)});
+$('scr').oncontextmenu=e=>e.preventDefault();
+// ---------- копия сохранений ----------
+let dl=null;if(window.claude?.use)window.claude.use('downloads').then(d=>{dl=d;listSaves()}).catch(()=>{});else dl={async save({filename,data}){const a=document.createElement('a'),u=URL.createObjectURL(new Blob([data],{type:'application/json'}));a.href=u;a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(u),5000)}};
+$('exp').onclick=async()=>{const o={};for(const n in saves)o[n]=btoa(String.fromCharCode(...saves[n].subarray(0,20480)));try{await dl.save({filename:'elite-saves.json',data:JSON.stringify(o)});$('smsg').textContent='Копия готова.'}catch{$('smsg').textContent='Копия не сохранена.'}};
+$('imp').onclick=()=>$('impf').click();$('impf').onchange=async e=>{try{const o=JSON.parse(await e.target.files[0].text());let n=0;for(const k in o)if(/^[^\\/]{1,8}\.[A-Z0-9]{1,3}$/i.test(k)){saves[k.toUpperCase()]=Uint8Array.from(atob(o[k]),c=>c.charCodeAt(0));n++}put('files',saves);if(E)putFiles();listSaves();$('smsg').textContent='Возвращено файлов: '+n}catch{$('smsg').textContent='Это не копия сохранений.'}e.target.value=''};
+open.then(async()=>{saves=await get('files')||{};exe=await get('exe')||null;listSaves();if(exe)off('Диск в дисководе','Нажмите «Запустить».')});
+listSaves();
+}</script>
+</body></html>
