@@ -8,3 +8,6 @@ pc.wasm
 *.CDR
 *.bin
 *.BIN
+game.h
+core.tmp
+elite.html

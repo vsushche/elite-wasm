@@ -5,6 +5,9 @@ typedef unsigned char u8; typedef signed char s8; typedef unsigned short u16; ty
 typedef unsigned int u32; typedef int s32; typedef unsigned long long u64;
 #define X __attribute__((visibility("default")))
 #include "font.h"
+#ifdef GAME
+#include "../game.h"                                         // elite.bin внутри WASM: ./build.sh elite.bin
+#endif
 
 static u8 M[0x100000];
 static u16 r[8], s[4], ip;                 // AX CX DX BX SP BP SI DI / ES CS SS DS
@@ -303,6 +306,9 @@ X u8 *boot() {                                               // сбрасыва
   M[0x8000] = 0xCD; M[0x8001] = 0x20;                        // PSP: выход из игры через INT 20h
   s[DS] = s[ES] = 0x800; s[CS] = 0x810; ip = 0; s[SS] = 0x1BFA; r[SP] = 0x3F8; iff = 1; cf = zf = sf = df = of = 0;
   irr = isr = 0; clk = 0; nextLine = 76; nextT0 = 65536; nextAu = 24; line = 0; t0rel = 65536; t0hi = 0; p61 = 0; kh = kt = 0; kNext = 0; exited = 0; lastUnknown = 0; abn = 0; gfx = 0; recalc();
+#ifdef GAME
+  for (u32 i = 0; i < sizeof BIN; i++) M[0x8100 + i] = BIN[i];
+#endif
   return M + 0x8100;
 }
 X u32 run(u32 us) {                                          // отработать столько микросекунд машинного времени
