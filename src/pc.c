@@ -302,7 +302,6 @@ static u32 step() {                                          // возвраща
     case 0x40 ... 0x4F: r[op & 7] = inc(r[op & 7], op >> 3 & 1, 1); break;
     case 0x50 ... 0x57: { u16 v = r[op & 7]; if (op == 0x54) v -= 2; push(v); break; }
     case 0x58 ... 0x5F: { u16 v = pop(); r[op & 7] = v; break; }
-    case 0x68: push(f16()); break; case 0x6A: push((s8)f8()); break;
     case 0x70 ... 0x7F: { s8 d = f8(); if (cond(op & 15)) ip += d; break; }
     case 0x80: case 0x82: { modrm(); u8 a = g8(); u32 v = alu(rg, a, f8(), 0); if (rg != 7) p8(v); break; }
     case 0x81: { modrm(); u16 a = g16(); u32 v = alu(rg, a, f16(), 1); if (rg != 7) p16(v); break; }
@@ -322,7 +321,6 @@ static u32 step() {                                          // возвраща
     case 0xA4 ... 0xA7: case 0xAA ... 0xAF:
       if (!rep) str1(op); else { u32 n = 0; int cmp = (op & 0xFE) == 0xA6 || (op & 0xFE) == 0xAE; while (r[CX]) { str1(op); r[CX]--; n++; if (cmp && zf != (rep == 1)) break; } cost += n; } break;
     case 0xB0 ... 0xB7: R8(op & 7) = f8(); break; case 0xB8 ... 0xBF: r[op & 7] = f16(); break;
-    case 0xC0: { modrm(); u8 a = g8(); p8(shf(rg, a, f8(), 0)); break; } case 0xC1: { modrm(); u16 a = g16(); p16(shf(rg, a, f8(), 1)); break; }
     case 0xC2: { u16 n = f16(); ip = pop(); r[SP] += n; break; } case 0xC3: ip = pop(); break;
     case 0xC4: modrm(); r[rg] = rw(eaS, eaO); s[ES] = rw(eaS, eaO + 2); break; case 0xC5: { modrm(); u16 v = rw(eaS, eaO), g = rw(eaS, eaO + 2); r[rg] = v; s[DS] = g; break; }
     case 0xC6: modrm(); { u8 v = f8(); p8(v); } break; case 0xC7: modrm(); { u16 v = f16(); p16(v); } break;
@@ -338,7 +336,7 @@ static u32 step() {                                          // возвраща
     case 0xE8: { u16 d = f16(); push(ip); ip += d; break; } case 0xE9: { u16 d = f16(); ip += d; break; } case 0xEA: { u16 o = f16(), g = f16(); ip = o; s[CS] = g; break; } case 0xEB: { s8 d = f8(); ip += d; break; }
     case 0xEC: AL = in8(r[DX]); break; case 0xED: AL = in8(r[DX]); AH = in8(r[DX] + 1); break; case 0xEE: out8(r[DX], AL); break; case 0xEF: { u16 v = r[AX]; out8(r[DX], v); out8(r[DX] + 1, v >> 8); break; }
     case 0xF1: if (s[CS] == 0xF000) trap((ip - 1 - 0xE000) >> 2); break;
-    case 0xF4: ip--; if (iff) break; exited = 2; break; case 0xF5: cf ^= 1; break;
+    case 0xF4: break; case 0xF5: cf ^= 1; break;
     case 0xF6: modrm(); cost = 3; switch (rg) { case 0: case 1: { u8 a = g8(); alu(4, a, f8(), 0); cost = 1; break; } case 2: p8(~g8()); cost = 1; break; case 3: { u8 a = g8(); p8(alu(5, 0, a, 0)); cost = 1; break; }
         case 4: r[AX] = AL * g8(); cf = of = AH != 0; cost = 6; break; case 5: { s16 v = (s8)AL * (s8)g8(); r[AX] = v; cf = of = v != (s8)v; cost = 6; break; }
         case 6: { u8 d = g8(); u16 a = r[AX]; cost = 7; if (!d || a / d > 255) { intr(0); break; } AL = a / d; AH = a % d; break; }
