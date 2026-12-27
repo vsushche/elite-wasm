@@ -38,7 +38,6 @@ static u32 t2rel = 65536; static u8 t2hi; static u16 t2tmp; static u64 t2start;
 static u8 p61;
 // клавиатура
 static u8 kq[64], kh, kt, port60; static u64 kNext;
-static u16 bios[32]; static u8 bh, bt; static u8 shift;
 // CGA
 static u8 vmode = 3, r3d8 = 0x29, r3d9 = 0x30, crtcI, crtc[32]; static u8 curx, cury;
 static u32 fb[640 * 200];
@@ -48,7 +47,7 @@ static const u32 PAL[16] = { 0xFF000000, 0xFFAA0000, 0xFF00AA00, 0xFFAAAA00, 0xF
 #define ABUF 8192
 static float ab[ABUF]; static u32 abn; static u32 aRate = 48000, aFrac;
 // мышь, джойстик
-static s32 mdx, mdy, mpx, mpy; static u8 mbtn; static u16 mpress[2];
+static s32 mdx, mdy; static u8 mbtn; static u16 mpress[2];
 static u8 joyOn, joyB; static u32 joyX = 600, joyY = 600; static u64 joyT;
 
 static void drawLine(u32 y) {
@@ -138,7 +137,7 @@ static int fnext(int i) {
   for (int k = 0; k < 13; k++) wb(dtaS, dtaO + 0x1E + k, F[i].name[k]);
   return 1;
 }
-static u32 ticks; static u32 clockSec = 0; static u16 clockCs;
+static u32 ticks; static u32 clockSec = 0;
 
 static void setMode(u8 m) {
   vmode = m; static const u8 t[8] = { 0x2C, 0x28, 0x2D, 0x29, 0x0A, 0x0E, 0x1E, 0x29 };
@@ -152,10 +151,7 @@ static void tty(u8 c) {
   if (c == 13) curx = 0; else if (c == 10) cury++; else if (c == 8) { if (curx) curx--; } else if (c != 7) { if (!(r3d8 & 2)) { u32 a = 0xB8000 + (cury * cols + curx) * 2; M[a] = c; } if (++curx == cols) curx = 0, cury++; }
   if (cury > 24) { cury = 24; for (int i = 0; i < 24 * cols * 2; i++) M[0xB8000 + i] = M[0xB8000 + i + cols * 2]; for (int i = 0; i < cols; i++) M[0xB8000 + (24 * cols + i) * 2] = 32; } setCur();
 }
-static const char KN[] = "\0\33" "1234567890-=\b\tqwertyuiop[]\r\0asdfghjkl;'`\0\\zxcvbnm,./\0*\0 ";
-static const char KS[] = "\0\33" "!@#$%^&*()_+\b\0QWERTYUIOP{}\r\0ASDFGHJKL:\"~\0|ZXCVBNM<>?\0*\0 ";
 static void carry(int c) { u16 o = r[SP] + 4; u16 f = rw(s[SS], o); ww(s[SS], o, c ? f | 1 : f & ~1); }
-static void again() { ip--; iff = 1; }                       // ждать: повторить ловушку, пока идут прерывания
 static void retZ(int z) { u16 o = r[SP] + 4; u16 f = rw(s[SS], o); ww(s[SS], o, z ? f | 0x40 : f & ~0x40); }
 
 static u32 polls;
@@ -164,17 +160,10 @@ static void dos() {
   // Игра 7 секунд опрашивает часы, ожидая остановки мотора дисковода: при частом опросе часы идут быстрее
   if (AH == 0x2C) { if (++polls > 40 && polls % 40 == 0) clockSec++; } else polls = 0;
   switch (AH) {
-    case 0x00: case 0x4C: exited = 1; break;
-    case 0x02: tty(r[DX]); break;
+    case 0x4C: exited = 1; break;
     case 0x09: for (u16 o = r[DX]; rb(s[DS], o) != '$'; o++) tty(rb(s[DS], o)); break;
-    case 0x07: case 0x08: case 0x01: if (bh == bt) { again(); break; } AL = bios[bt]; bt = (bt + 1) & 31; break;
-    case 0x0B: AL = bh == bt ? 0 : 255; break;
-    case 0x0C: bh = bt; if (AL == 7 || AL == 8 || AL == 1) { AH = AL; again(); } else if (AL == 0x0A) { wb(s[DS], r[DX] + 1, 0); wb(s[DS], r[DX] + 2, 13); } break;
-    case 0x19: AL = 2; break;
+    case 0x0C: if (AL == 0x0A) { wb(s[DS], r[DX] + 1, 0); wb(s[DS], r[DX] + 2, 13); } break;
     case 0x1A: dtaS = s[DS]; dtaO = r[DX]; break;
-    case 0x25: ww(0, AL * 4, r[DX]); ww(0, AL * 4 + 2, s[DS]); break;
-    case 0x35: r[BX] = rw(0, AL * 4); s[ES] = rw(0, AL * 4 + 2); break;
-    case 0x2A: r[CX] = 1987; r[DX] = 0x0C11; AL = 4; break;
     case 0x2C: { u32 t = clockSec + (u32)(clk / 1193182); r[CX] = (t / 3600 % 24) << 8 | t / 60 % 60; r[DX] = (t % 60) << 8 | (u32)(clk % 1193182 / 11932); break; }
     case 0x30: r[AX] = 0x1403; r[BX] = r[CX] = 0; break;
     case 0x3C: fname(s[DS], r[DX], n); i = ffind(n); if (i < 0) for (i = 0; i < NF && F[i].used; i++); if (i >= NF) { r[AX] = 5; carry(1); break; }
@@ -183,8 +172,7 @@ static void dos() {
     op: { int h = 5; while (h < 20 && H[h].f) h++; if (h == 20) { r[AX] = 4; carry(1); break; } H[h].f = i + 1; H[h].pos = 0; r[AX] = h; carry(0); break; }
     case 0x3E: if (r[BX] < 20) H[r[BX]].f = 0; carry(0); break;
     case 0x3F: case 0x40: {
-      int h = r[BX]; if (h == 1 || h == 2) { for (u32 k = 0; k < r[CX]; k++) tty(rb(s[DS], r[DX] + k)); r[AX] = r[CX]; carry(0); break; }
-      if (h >= 20 || !H[h].f) { r[AX] = 6; carry(1); break; } i = H[h].f - 1; u32 c = r[CX], k = 0;
+      int h = r[BX]; if (h >= 20 || !H[h].f) { r[AX] = 6; carry(1); break; } i = H[h].f - 1; u32 c = r[CX], k = 0;
       if (AH == 0x3F) for (; k < c && H[h].pos < F[i].len; k++) wb(s[DS], r[DX] + k, F[i].data[H[h].pos++]);
       else { for (; k < c && H[h].pos < FMAX; k++) F[i].data[H[h].pos++] = rb(s[DS], r[DX] + k); if (H[h].pos > F[i].len) F[i].len = H[h].pos; fver++; }
       r[AX] = k; carry(0); break; }
@@ -198,22 +186,14 @@ static void dos() {
 static void video() {
   switch (AH) {
     case 0: setMode(AL & 0x7F); break;
-    case 1: crtc[10] = r[CX] >> 8; crtc[11] = r[CX]; break;
-    case 2: cury = r[DX] >> 8; curx = r[DX]; setCur(); break;
-    case 3: r[DX] = cury << 8 | curx; r[CX] = 0x607; break;
-    case 9: case 10: { u32 a = 0xB8000 + (cury * (r3d8 & 1 ? 80 : 40) + curx) * 2; for (int i = 0; i < r[CX]; i++, a += 2) { M[a] = AL; if (AH == 9) M[a + 1] = r[BX]; } break; }
     case 0x0B: if (r[BX] >> 8) r3d9 = (r3d9 & ~32) | (r[BX] & 1) << 5; else r3d9 = (r3d9 & 32) | (r[BX] & 31); break;
-    case 0x0E: tty(AL); break;
-    case 0x0F: r[AX] = (r3d8 & 1 ? 80 : 40) << 8 | vmode; r[BX] &= 255; break;
     default: lastUnknown = 0x100000 | r[AX];
   }
 }
 static void mouse() {
   switch (r[AX]) {
     case 0: r[AX] = 0xFFFF; r[BX] = 2; mdx = mdy = 0; break;
-    case 1: case 2: case 4: case 7: case 8: case 10: case 15: break;
-    case 3: r[BX] = mbtn; r[CX] = mpx; r[DX] = mpy; break;
-    case 5: case 6: { int b = r[BX] & 1; r[AX] = mbtn; r[BX] = mpress[b]; mpress[b] = 0; r[CX] = r[DX] = 0; break; }
+    case 5: { int b = r[BX] & 1; r[AX] = mbtn; r[BX] = mpress[b]; mpress[b] = 0; r[CX] = r[DX] = 0; break; }
     case 11: r[CX] = mdx; r[DX] = mdy; mdx = mdy = 0; break;
     default: lastUnknown = 0x330000 | r[AX];
   }
@@ -221,15 +201,12 @@ static void mouse() {
 static void trap(u8 n) {
   switch (n) {
     case 8: ticks++; ww(0x40, 0x6C, ticks); ww(0x40, 0x6E, ticks >> 16); isr &= isr - 1; break;
-    case 9: { u8 c = port60, k = c & 127; isr &= isr - 1;
-      if (k == 42 || k == 54) shift = !(c & 128);
-      else if (!(c & 128)) { u16 v = 0; if (k < 58) { v = (u8)(shift ? KS[k] : KN[k]); v |= k << 8; } else v = k << 8; if ((v & 255 || k >= 59) && ((bh + 1) & 31) != bt) { bios[bh] = v; bh = (bh + 1) & 31; } } break; }
-    case 0x10: video(); break; case 0x11: r[AX] = 0x0021 | (joyOn ? 0x1000 : 0); break; case 0x12: r[AX] = 640; break;
-    case 0x15: AH = 0x86; carry(1); break;
-    case 0x16: if ((AH & 15) == 0) { if (bh == bt) again(); else { r[AX] = bios[bt]; bt = (bt + 1) & 31; } } else if ((AH & 15) == 1) { retZ(bh == bt); if (bh != bt) r[AX] = bios[bt]; } else AL = shift; break;
+    case 9: isr &= isr - 1; break;
+    case 0x10: video(); break;
+    case 0x16: retZ(1); break;                               // игра только очищает буфер BIOS, он всегда пуст
     case 0x1A: if (AH == 0) { r[CX] = ticks >> 16; r[DX] = ticks; AL = 0; } else if (AH == 1) ticks = r[CX] << 16 | r[DX]; break;
     case 0x20: exited = 1; break; case 0x21: dos(); break; case 0x33: mouse(); break;
-    default: break;
+    default: lastUnknown = n << 16 | r[AX];
   }
 }
 
@@ -396,7 +373,7 @@ X int boot(u32 len) {                                        // EXE лежит �
   for (u32 i = 0; i < h[3]; i++) { u16 *q = (u16 *)(load + h[12] + i * 4); u32 a = LIN(base + q[1], q[0]); *(u16 *)(M + a) += base; }
   s[DS] = s[ES] = psp; s[SS] = base + h[7]; r[SP] = h[8]; s[CS] = base + h[11]; ip = h[10]; setf(0x202);
   for (int i = 0; i < 20; i++) H[i].f = 0;
-  irr = isr = imr = 0; clk = 0; nextLine = 76; nextT0 = 65536; nextAu = 24; line = 0; t0rel = 65536; t0hi = t0rd = t0set = 0; p61 = 0; kh = kt = 0; kNext = 0; bh = bt = 0; exited = 0; badop = 0; lastUnknown = 0; abn = 0;
+  irr = isr = imr = 0; clk = 0; nextLine = 76; nextT0 = 65536; nextAu = 24; line = 0; t0rel = 65536; t0hi = t0rd = t0set = 0; p61 = 0; kh = kt = 0; kNext = 0; exited = 0; badop = 0; lastUnknown = 0; abn = 0;
   ticks = (u32)(clockSec * 18.2065); setMode(3); setCur(); recalc(); return 1;
 }
 X u32 run(u32 us) {                                          // отработать столько микросекунд машинного времени
