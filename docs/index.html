@@ -33,7 +33,7 @@ h1{font:400 clamp(12px,2vw,17px)/1.3 "Press Start 2P",monospace;margin:0}
 #wrap:fullscreen .tube{height:100vh;width:auto;max-width:100vw;border:0;border-radius:0}
 </style>
 <main>
-<div class="mon"><div id="wrap"><div class="tube"><canvas id="scr" width="640" height="200" tabindex="0" aria-label="Экран игры"></canvas>
+<div class="mon"><div id="wrap"><div class="tube"><canvas id="scr" width="320" height="200" tabindex="0" aria-label="Экран игры"></canvas>
 <div id="cover"><strong id="ttl">Вставьте диск</strong><p id="msg">Выберите свой образ <b>elite.img</b> или файл <b>ELITE.EXE</b>. Можно перетащить его сюда. Файл остаётся в этом браузере и никуда не отправляется.</p><p id="err" hidden></p>
 <button id="pick">Выбрать файл</button><input type="file" id="file" hidden></div><div id="hint" role="status" hidden></div></div></div>
 <div class="brand"><h1>Elite 1987</h1><span class="led" id="led"><i></i><span id="stat">Выключен</span></span></div></div>
@@ -90,7 +90,7 @@ const put=(k,v)=>{try{idb&&idb.transaction('kv','readwrite').objectStore('kv').p
 // ---------- машина ----------
 let E=null,exe=null,on=false,last=0,fver=0,saves={};
 const U=()=>new Uint8Array(E.memory.buffer);
-const ctx=$('scr').getContext('2d'),img=ctx.createImageData(640,200);
+const ctx=$('scr').getContext('2d'),img=ctx.createImageData(320,200);
 const down=new Set();
 const press=(c,d)=>{const s=SC[c];if(!s||!on)return;if(d){if(down.has(s))return;down.add(s);E.key(s)}else if(down.delete(s))E.key(s|128)};
 const release=()=>{for(const s of down)E.key(s|128);down.clear();document.querySelectorAll('.k.on').forEach(b=>b.classList.remove('on'))};
@@ -108,13 +108,13 @@ function sound(){const n=E.audioLen();if(ac&&ac.state==='running'&&n&&$('snd').c
 // ---------- цикл ----------
 function pads(){let g=null;try{g=[...navigator.getGamepads()].find(p=>p&&p.connected)}catch{}if(!g){E.joy(0,600,600,0);return}const ax=v=>Math.round(600+(Math.abs(v)<.12?0:v)*560);E.joy(1,ax(g.axes[0]||0),ax(g.axes[1]||0),(g.buttons[0]?.pressed?1:0)|(g.buttons[1]?.pressed?2:0))}
 function frame(t){if(!on)return;const dt=Math.max(0,Math.min(50,t-last));last=t;pads();E.run(Math.round(dt*1000));sound();
- img.data.set(new Uint8Array(E.memory.buffer,E.screen(),512000));ctx.putImageData(img,0,0);
+ img.data.set(new Uint8Array(E.memory.buffer,E.screen(),256000));ctx.putImageData(img,0,0);
  if(E.filesVer()!==fver)pullFiles();
  if(E.state()){off('Игра завершена','Вы вышли в DOS. Диск остался в дисководе.');return}requestAnimationFrame(frame)}
 function led(s,b){$('stat').textContent=s;$('led').classList.toggle('on',b)}
 function off(t,m){on=false;down.clear();led('Выключен',false);$('ttl').textContent=t;$('msg').textContent=m;$('pick').textContent=exe?'Запустить':'Выбрать файл';$('err').hidden=true;$('cover').hidden=false}
 async function start(){try{await loadCore()}catch(e){return fail('Браузер не запустил WebAssembly: '+e.message)}
- audioOn();E.audioRate(ac?ac.sampleRate:48000);const d=new Date();E.setClock(d.getHours()*3600+d.getMinutes()*60+d.getSeconds());
+ audioOn();E.audioRate(ac?ac.sampleRate:48000);
  U().set(exe,E.loadBuf());if(!E.boot(exe.length)){exe=null;return fail('Это не похоже на программу DOS.')}
  E.speed(+$('speed').value);putFiles();$('cover').hidden=true;led('Работает',true);$('scr').focus({preventScroll:true});if(!on){on=true;last=performance.now();requestAnimationFrame(frame)}}
 function fail(m){$('err').textContent=m;$('err').hidden=false;$('cover').hidden=false;$('pick').textContent='Выбрать файл'}
