@@ -297,7 +297,7 @@ X s32 fileNew(u32 len) { for (int i = 0; i < NF; i++) if (!F[i].used) { F[i].use
 X char *fileNameBuf(u32 i) { return F[i].name; }
 X void fileDel(u32 i) { F[i].used = 0; fver++; }
 
-X u8 *boot() {                                               // сбрасывает машину; страница копирует образ игры по возвращённому адресу
+X u8 *boot() {                                               // сбрасывает машину; страница копирует elite.bin по возвращённому адресу
   for (u32 i = 0; i < sizeof M; i++) M[i] = 0; for (int i = 0; i < 8; i++) r[i] = 0;
   for (int i = 0; i < 256; i++) { u32 a = 0xFE000 + i * 4; M[a] = 0xF1; M[a + 1] = 0xCF; *(u16 *)(M + i * 4) = 0xE000 + i * 4; *(u16 *)(M + i * 4 + 2) = 0xF000; }
   M[0x8000] = 0xCD; M[0x8001] = 0x20;                        // PSP: выход из игры через INT 20h

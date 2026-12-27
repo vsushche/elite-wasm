@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="ru"><head><meta charset="utf-8"><title>Elite 1987 в браузере</title>
-<meta name="claude:search" content="Эмулятор IBM PC на WebAssembly для DOS-игры Elite 1987 года. Игрок открывает свой образ диска .img или ELITE.EXE и играет прямо на странице: CGA-графика, звук динамика, клавиатура, мышь, геймпад, сохранения в браузере. Выглядит как бежевый монитор 80-х на тёмно-красном фоне. Ретро-игра, DOS emulator, космический симулятор.">
+<meta name="claude:search" content="Эмулятор IBM PC на WebAssembly для DOS-игры Elite 1987 года. Игрок открывает свой файл elite.bin и играет прямо на странице: CGA-графика, звук динамика, клавиатура, мышь, геймпад, сохранения в браузере. Выглядит как бежевый монитор 80-х на тёмно-красном фоне. Ретро-игра, DOS emulator, космический симулятор.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=PT+Sans:wght@400;700&display=swap">
 <style>
@@ -34,15 +34,15 @@ h1{font:400 clamp(12px,2vw,17px)/1.3 "Press Start 2P",monospace;margin:0}
 </style>
 <main>
 <div class="mon"><div id="wrap"><div class="tube"><canvas id="scr" width="320" height="200" tabindex="0" aria-label="Экран игры"></canvas>
-<div id="cover"><strong id="ttl">Вставьте диск</strong><p id="msg">Выберите свой образ <b>elite.img</b> или файл <b>ELITE.EXE</b>. Можно перетащить его сюда. Файл остаётся в этом браузере и никуда не отправляется.</p><p id="err" hidden></p>
-<button id="pick">Выбрать файл</button><input type="file" id="file" hidden></div><div id="hint" role="status" hidden></div></div></div>
+<div id="cover"><strong id="ttl">Выберите игру</strong><p id="msg">Нужен файл <b>elite.bin</b>: распакованный образ памяти игры. Можно перетащить его сюда. Файл остаётся в этом браузере и никуда не отправляется.</p><p id="err" hidden></p>
+<button id="pick">Выбрать файл</button><input type="file" id="file" accept=".bin" hidden></div><div id="hint" role="status" hidden></div></div></div>
 <div class="brand"><h1>Elite 1987</h1><span class="led" id="led"><i></i><span id="stat">Выключен</span></span></div></div>
 <div class="bar">
 <button id="full">Во весь экран</button>
 <select id="speed" aria-label="Скорость процессора"><option value="330">XT, 4,77 МГц</option><option value="700" selected>Турбо XT, 8 МГц</option><option value="1800">AT 286</option><option value="4500">Быстрый 386</option></select>
 <label class="b"><input type="checkbox" id="snd" checked>Звук</label>
 <label class="b"><input type="checkbox" id="mou">Захват мыши</label>
-<button id="reset">Перезагрузить</button><button id="other">Другой диск</button>
+<button id="reset">Перезагрузить</button><button id="other">Другой файл</button>
 </div>
 
 <style>
@@ -71,7 +71,6 @@ summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:
 <div><h2>Пауза в полёте</h2><p>Esc останавливает игру. То же делает клавиша Ё (`), она под Esc: в полном экране Esc может забрать браузер. Пробел продолжает полёт, A завершает его. S переключает звук, D меняет плавность руля, Y переворачивает вертикаль, F1–F10 задают частоту кадров.</p></div>
 </div></section>
 <script src="core.js"></script>
-<script src="unpack.js"></script>
 <script>{
 const $=i=>document.getElementById(i);
 // ---------- клавиши ----------
@@ -111,7 +110,7 @@ function pads(){let g=null;try{g=[...navigator.getGamepads()].find(p=>p&&p.conne
 function frame(t){if(!on)return;const dt=Math.max(0,Math.min(50,t-last));last=t;pads();E.run(Math.round(dt*1000));sound();
  img.data.set(new Uint8Array(E.memory.buffer,E.screen(),256000));ctx.putImageData(img,0,0);
  if(E.filesVer()!==fver)pullFiles();
- if(E.state()){off('Игра завершена','Вы вышли в DOS. Диск остался в дисководе.');return}requestAnimationFrame(frame)}
+ if(E.state()){off('Игра завершена','Вы вышли в DOS. Можно запустить снова.');return}requestAnimationFrame(frame)}
 function led(s,b){$('stat').textContent=s;$('led').classList.toggle('on',b)}
 function off(t,m){on=false;down.clear();led('Выключен',false);$('ttl').textContent=t;$('msg').textContent=m;$('pick').textContent=game?'Запустить':'Выбрать файл';$('err').hidden=true;$('cover').hidden=false}
 async function start(){try{await loadCore()}catch(e){return fail('Браузер не запустил WebAssembly: '+e.message)}
@@ -119,13 +118,13 @@ async function start(){try{await loadCore()}catch(e){return fail('Браузер
  const at0=E.boot();U().set(game,at0);
  E.speed(+$('speed').value);putFiles();$('cover').hidden=true;led('Работает',true);$('scr').focus({preventScroll:true});if(!on){on=true;last=performance.now();requestAnimationFrame(frame)}}
 function fail(m){$('err').textContent=m;$('err').hidden=false;$('cover').hidden=false;$('pick').textContent='Выбрать файл'}
-// ---------- образ диска ----------
-async function insert(f){if(!f)return;if(f.size>64<<20)return fail('Файл слишком большой для дискеты или маленького диска.');const g=loadGame(new Uint8Array(await f.arrayBuffer()));
- if(!g)return fail('Игра не нашлась. Нужен образ диска FAT, сам ELITE.EXE или elite.bin именно этой версии, 1987 года.');for(const[n,d]of g.saves)saves[n]??=d;game=g.bin;put('exe',game);put('files',saves);listSaves();start()}
+// ---------- файл игры ----------
+const loadGame=b=>b.length===98592&&[0x8C,0xD8,0x50,0x33,0xDB,0x53].every((x,i)=>b[i]===x)?b:null; // размер и первые команды игры
+async function insert(f){if(!f)return;const g=f.size===98592&&loadGame(new Uint8Array(await f.arrayBuffer()));if(!g)return fail('Это не elite.bin. Нужен распакованный образ памяти игры, 98 592 байта.');game=g;put('exe',game);start()}
 // ---------- события ----------
 $('pick').onclick=()=>game?start():$('file').click();$('file').onchange=e=>{insert(e.target.files[0]);e.target.value=''};
 const cv=$('cover');addEventListener('dragover',e=>{e.preventDefault();cv.classList.add('drag')});addEventListener('dragleave',()=>cv.classList.remove('drag'));addEventListener('drop',e=>{e.preventDefault();cv.classList.remove('drag');insert(e.dataTransfer.files[0])});
-$('other').onclick=()=>{game=null;off('Вставьте диск','Выберите образ .img или файл ELITE.EXE. Сохранения не пропадут.')};
+$('other').onclick=()=>{game=null;off('Выберите игру','Нужен файл elite.bin. Сохранения не пропадут.')};
 $('reset').onclick=()=>{if(game)start()};
 $('speed').onchange=e=>{if(E)E.speed(+e.target.value);try{localStorage.eliteSpeed=e.target.value}catch{}$('scr').focus({preventScroll:true})};
 try{if(localStorage.eliteSpeed)$('speed').value=localStorage.eliteSpeed}catch{}if(!$('speed').value)$('speed').value='700';
@@ -151,7 +150,7 @@ $('scr').oncontextmenu=e=>e.preventDefault();
 let dl=null;if(window.claude?.use)window.claude.use('downloads').then(d=>{dl=d;listSaves()}).catch(()=>{});else dl={async save({filename,data}){const a=document.createElement('a'),u=URL.createObjectURL(new Blob([data],{type:'application/json'}));a.href=u;a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(u),5000)}};
 $('exp').onclick=async()=>{const o={};for(const n in saves)o[n]=btoa(String.fromCharCode(...saves[n].subarray(0,20480)));try{await dl.save({filename:'elite-saves.json',data:JSON.stringify(o)});$('smsg').textContent='Копия готова.'}catch{$('smsg').textContent='Копия не сохранена.'}};
 $('imp').onclick=()=>$('impf').click();$('impf').onchange=async e=>{try{const o=JSON.parse(await e.target.files[0].text());let n=0;for(const k in o)if(/^[^\\/]{1,8}\.[A-Z0-9]{1,3}$/i.test(k)){saves[k.toUpperCase()]=Uint8Array.from(atob(o[k]),c=>c.charCodeAt(0));n++}put('files',saves);if(E)putFiles();listSaves();$('smsg').textContent='Возвращено файлов: '+n}catch{$('smsg').textContent='Это не копия сохранений.'}e.target.value=''};
-open.then(async()=>{saves=await get('files')||{};const old=await get('exe'),g=old&&loadGame(old);if(g){game=g.bin;if(g.bin!==old)put('exe',game)}listSaves();if(game)off('Диск в дисководе','Нажмите «Запустить».')});
+open.then(async()=>{saves=await get('files')||{};const g=await get('exe');game=g?loadGame(g):null;listSaves();if(game)off('Игра на месте','Нажмите «Запустить».')});
 listSaves();
 }</script>
 </body></html>
