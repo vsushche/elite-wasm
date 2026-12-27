@@ -1,7 +1,7 @@
 #!/bin/sh
 # Нужны clang, wasm-ld (LLVM) и python3.
 #   ./build.sh            -> docs/core.js: эмулятор без игры
-#   ./build.sh elite.bin  -> elite.html: один файл, игра внутри WASM. Только для себя, в git не попадает
+#   ./build.sh elite.bin  -> elite.html: один файл, игра внутри WASM.
 set -e
 GAME=${1:+$(realpath "$1")}
 cd "$(dirname "$0")"
