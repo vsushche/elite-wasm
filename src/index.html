@@ -17,8 +17,9 @@ h2{font:400 15px/1.5 "Press Start 2P",monospace;margin:0 0 12px;color:var(--yel)
 </style></head><body>
 <style>
 main{max-width:1240px;margin:0 auto;padding:16px}
-.mon{width:min(100%,calc((100svh - 205px)*1.42));min-width:min(100%,460px);margin:0 auto;background:var(--case);border-radius:18px 18px 10px 10px;padding:clamp(10px,2.6vw,30px) clamp(10px,2.6vw,30px) 0;box-shadow:inset 0 3px 0 #efe6cf,inset 0 -6px 0 var(--edge),0 18px 0 -6px var(--deep)}
-.tube{position:relative;aspect-ratio:4/3;background:#000;border-radius:14px;border:clamp(6px,1.2vw,14px) solid #1c1914;overflow:hidden}
+.mon{width:min(100%,calc((100svh - 205px)*1.7));min-width:min(100%,460px);margin:0 auto;background:var(--case);border-radius:18px 18px 10px 10px;padding:clamp(10px,2.6vw,30px) clamp(10px,2.6vw,30px) 0;box-shadow:inset 0 3px 0 #efe6cf,inset 0 -6px 0 var(--edge),0 18px 0 -6px var(--deep)}
+/* Пиксели квадратные: Elite рисует круги в расчёте на них, на 4:3 планеты вытягиваются в яйцо */
+.tube{position:relative;aspect-ratio:8/5;box-sizing:content-box;background:#000;border-radius:14px;border:clamp(6px,1.2vw,14px) solid #1c1914;overflow:hidden}
 canvas{display:block;width:100%;height:100%;image-rendering:pixelated;touch-action:none}
 .brand{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 4px 16px;color:var(--dark)}
 h1{font:400 clamp(12px,2vw,17px)/1.3 "Press Start 2P",monospace;margin:0}
@@ -30,7 +31,7 @@ h1{font:400 clamp(12px,2vw,17px)/1.3 "Press Start 2P",monospace;margin:0}
 #hint{position:absolute;left:50%;top:14px;translate:-50% 0;width:max-content;max-width:92%;padding:8px 14px;border-radius:6px;background:var(--case);color:var(--dark);text-align:center;pointer-events:none}
 .bar{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin:26px 0 30px}
 #wrap:fullscreen{background:#000;display:grid;place-items:center}
-#wrap:fullscreen .tube{height:100vh;width:auto;max-width:100vw;border:0;border-radius:0}
+#wrap:fullscreen .tube{width:min(100vw,160vh);border:0;border-radius:0}
 </style>
 <main>
 <div class="mon"><div id="wrap"><div class="tube"><canvas id="scr" width="320" height="200" tabindex="0" aria-label="Экран игры"></canvas>
