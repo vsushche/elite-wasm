@@ -117,7 +117,7 @@ static char pat[12];
 static int fnext(int i) {
   for (; i < NF; i++) if (F[i].used) { char e[12]; exp83(F[i].name, e); int k = 0; while (k < 11 && (pat[k] == '?' || pat[k] == e[k])) k++; if (k == 11) break; }
   if (i >= NF) return 0;
-  wb(dtaS, dtaO, i + 1); wb(dtaS, dtaO + 0x15, 0x20);
+  wb(dtaS, dtaO, i + 1); wb(dtaS, dtaO + 0x15, 0);   // атрибуты: игра сама сбрасывает их в 0 после записи и показывает только такие файлы
   for (int k = 0; k < 13; k++) wb(dtaS, dtaO + 0x1E + k, F[i].name[k]);
   return 1;
 }
