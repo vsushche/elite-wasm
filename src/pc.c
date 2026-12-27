@@ -210,8 +210,6 @@ static u32 str1(u8 op) {                                     // один шаг 
     case 0xA4: if (w) ww(s[ES], r[DI], rw(src, r[SI])); else wb(s[ES], r[DI], rb(src, r[SI])); r[SI] += d; r[DI] += d; break;
     case 0xA6: if (w) alu(7, rw(src, r[SI]), rw(s[ES], r[DI]), 1); else alu(7, rb(src, r[SI]), rb(s[ES], r[DI]), 0); r[SI] += d; r[DI] += d; break;
     case 0xAA: if (w) ww(s[ES], r[DI], r[AX]); else wb(s[ES], r[DI], AL); r[DI] += d; break;
-    case 0xAC: if (w) r[AX] = rw(src, r[SI]); else AL = rb(src, r[SI]); r[SI] += d; break;
-    case 0xAE: if (w) alu(7, r[AX], rw(s[ES], r[DI]), 1); else alu(7, AL, rb(s[ES], r[DI]), 0); r[DI] += d; break;
   }
   return 1;
 }
@@ -245,8 +243,8 @@ static u32 step() {                                          // возвраща
     case 0xA0: AL = rb(s[sov >= 0 ? sov : DS], f16()); break; case 0xA1: r[AX] = rw(s[sov >= 0 ? sov : DS], f16()); break;
     case 0xA2: wb(s[sov >= 0 ? sov : DS], f16(), AL); break; case 0xA3: ww(s[sov >= 0 ? sov : DS], f16(), r[AX]); break;
     case 0xA8: alu(4, AL, f8(), 0); break; case 0xA9: alu(4, r[AX], f16(), 1); break;
-    case 0xA4 ... 0xA7: case 0xAA ... 0xAF:
-      if (!rep) str1(op); else { u32 n = 0; int cmp = (op & 0xFE) == 0xA6 || (op & 0xFE) == 0xAE; while (r[CX]) { str1(op); r[CX]--; n++; if (cmp && !zf) break; } cost += n; } break;
+    case 0xA4 ... 0xA7: case 0xAA: case 0xAB:
+      if (!rep) str1(op); else { u32 n = 0; int cmp = (op & 0xFE) == 0xA6; while (r[CX]) { str1(op); r[CX]--; n++; if (cmp && !zf) break; } cost += n; } break;
     case 0xB0 ... 0xB7: R8(op & 7) = f8(); break; case 0xB8 ... 0xBF: r[op & 7] = f16(); break;
     case 0xC3: ip = pop(); break;
     case 0xC6: modrm(); { u8 v = f8(); p8(v); } break; case 0xC7: modrm(); { u16 v = f16(); p16(v); } break;
@@ -278,8 +276,6 @@ static u32 step() {                                          // возвраща
 }
 
 // ---------- интерфейс со страницей ----------
-static u8 load[0x40000];
-X u8 *loadBuf() { return load; }
 X u32 *screen() { return fb; }
 X float *audio() { return ab; }
 X u32 audioLen() { return abn; }
@@ -301,16 +297,13 @@ X s32 fileNew(u32 len) { for (int i = 0; i < NF; i++) if (!F[i].used) { F[i].use
 X char *fileNameBuf(u32 i) { return F[i].name; }
 X void fileDel(u32 i) { F[i].used = 0; fver++; }
 
-X int boot(u32 len) {                                        // EXE лежит в load
-  u16 *h = (u16 *)load; if (len < 64 || h[0] != 0x5A4D) return 0;
-  u32 size = (h[2] - (h[1] ? 1 : 0)) * 512 + h[1], hd = h[4] * 16; if (size > len) size = len; if (hd > size) return 0;
+X u8 *boot() {                                               // сбрасывает машину; страница копирует образ игры по возвращённому адресу
   for (u32 i = 0; i < sizeof M; i++) M[i] = 0; for (int i = 0; i < 8; i++) r[i] = 0;
   for (int i = 0; i < 256; i++) { u32 a = 0xFE000 + i * 4; M[a] = 0xF1; M[a + 1] = 0xCF; *(u16 *)(M + i * 4) = 0xE000 + i * 4; *(u16 *)(M + i * 4 + 2) = 0xF000; }
-  u16 psp = 0x800, base = psp + 16;
-  M[psp * 16] = 0xCD; M[psp * 16 + 1] = 0x20;
-  for (u32 i = hd; i < size; i++) M[base * 16 + i - hd] = load[i];
-  s[DS] = s[ES] = psp; s[SS] = base + h[7]; r[SP] = h[8]; s[CS] = base + h[11]; ip = h[10]; iff = 1; cf = zf = sf = df = of = 0;
-  irr = isr = 0; clk = 0; nextLine = 76; nextT0 = 65536; nextAu = 24; line = 0; t0rel = 65536; t0hi = 0; p61 = 0; kh = kt = 0; kNext = 0; exited = 0; lastUnknown = 0; abn = 0; gfx = 0; recalc(); return 1;
+  M[0x8000] = 0xCD; M[0x8001] = 0x20;                        // PSP: выход из игры через INT 20h
+  s[DS] = s[ES] = 0x800; s[CS] = 0x810; ip = 0; s[SS] = 0x1BFA; r[SP] = 0x3F8; iff = 1; cf = zf = sf = df = of = 0;
+  irr = isr = 0; clk = 0; nextLine = 76; nextT0 = 65536; nextAu = 24; line = 0; t0rel = 65536; t0hi = 0; p61 = 0; kh = kt = 0; kNext = 0; exited = 0; lastUnknown = 0; abn = 0; gfx = 0; recalc();
+  return M + 0x8100;
 }
 X u32 run(u32 us) {                                          // отработать столько микросекунд машинного времени
   u64 end = clk + (u64)us * 1193182 / 1000000; u32 n = 0;

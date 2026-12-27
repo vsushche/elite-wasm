@@ -6,3 +6,5 @@ pc.wasm
 *.EXE
 *.cdr
 *.CDR
+*.bin
+*.BIN
