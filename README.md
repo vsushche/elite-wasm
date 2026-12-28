@@ -1,6 +1,6 @@
 # Elite 1987 in the browser
 
-A small IBM PC emulator written in C and compiled to WebAssembly. It runs the 1987 DOS version of Elite right in a web page. The page interface is in Russian.
+A small IBM PC emulator written in C and compiled to WebAssembly. It runs the 1987 DOS version of Elite right in a web page.
 
 **Play:** https://vsushche.github.io/elite-wasm/. It is a single page with the emulator and the game already inside.
 

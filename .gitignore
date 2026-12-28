@@ -1,11 +1,11 @@
 *.wasm
 game.h
-# Старые форматы и файлы сохранений
+# Old formats and save files
 *.img
 *.IMG
 *.exe
 *.EXE
 *.cdr
 *.CDR
-# Сборка: build.sh создаёт, в репозиторий не кладётся
+# Build output: created by build.sh, not committed
 index.html

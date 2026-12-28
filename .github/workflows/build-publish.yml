@@ -24,16 +24,16 @@ jobs:
       url: ${{ steps.pages.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7
-      - name: Компилятор
+      - name: Compiler
         run: |
           sudo apt-get update -q
           sudo apt-get install -yq clang lld
           clang --version
-      - name: Сборка
+      - name: Build
         run: sh build.sh
-      - name: Тест
+      - name: Test
         run: node test/smoke.js
-      - name: Файлы сайта
+      - name: Site files
         run: mkdir site && cp index.html site/
       - uses: actions/upload-pages-artifact@v5
         with:

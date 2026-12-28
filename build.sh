@@ -1,11 +1,11 @@
 #!/bin/sh
-# Нужны clang, wasm-ld (LLVM) и python3. Собирает из src/ и elite.bin
-# одну страницу index.html с игрой внутри.
+# Needs clang, wasm-ld (LLVM) and python3. Builds a single index.html page
+# with the game inside from src/ and elite.bin.
 set -e
 cd "$(dirname "$0")"
 python3 - <<'P'
 b = open('elite.bin', 'rb').read()
-assert len(b) == 98592, 'Это не тот elite.bin'
+assert len(b) == 98592, 'This is not the expected elite.bin'
 open('game.h', 'w').write('static const u8 BIN[] = {' + ','.join(map(str, b)) + '};\n')
 P
 clang --target=wasm32 -O3 -nostdlib -fno-builtin -fvisibility=hidden -Wl,--no-entry -Wl,--export-dynamic \

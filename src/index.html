@@ -1,6 +1,6 @@
 <!DOCTYPE html>
-<html lang="ru"><head><meta charset="utf-8"><title>Elite 1987 в браузере</title>
-<!-- Исходник страницы: build.sh вставляет в неё WASM с игрой и получает index.html -->
+<html lang="en"><head><meta charset="utf-8"><title>Elite 1987 in the browser</title>
+<!-- Page source: build.sh inserts the WASM with the game into it to produce index.html -->
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=PT+Sans:wght@400;700&display=swap">
 <style>
@@ -18,7 +18,7 @@ h2{font:400 15px/1.5 "Press Start 2P",monospace;margin:0 0 12px;color:var(--yel)
 <style>
 main{max-width:1240px;margin:0 auto;padding:16px}
 .mon{width:min(100%,calc((100svh - 205px)*1.7));min-width:min(100%,460px);margin:0 auto;background:var(--case);border-radius:18px 18px 10px 10px;padding:clamp(10px,2.6vw,30px) clamp(10px,2.6vw,30px) 0;box-shadow:inset 0 3px 0 #efe6cf,inset 0 -6px 0 var(--edge),0 18px 0 -6px var(--deep)}
-/* Пиксели квадратные: Elite рисует круги в расчёте на них, на 4:3 планеты вытягиваются в яйцо */
+/* Square pixels: Elite draws its circles for them, at 4:3 the planets stretch into eggs */
 .tube{position:relative;aspect-ratio:8/5;box-sizing:content-box;background:#000;border-radius:14px;border:clamp(6px,1.2vw,14px) solid #1c1914;overflow:hidden}
 canvas{display:block;width:100%;height:100%;image-rendering:pixelated;touch-action:none}
 .brand{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 4px 16px;color:var(--dark)}
@@ -34,16 +34,16 @@ h1{font:400 clamp(12px,2vw,17px)/1.3 "Press Start 2P",monospace;margin:0}
 #wrap:fullscreen .tube{width:min(100vw,160vh);border:0;border-radius:0}
 </style>
 <main>
-<div class="mon"><div id="wrap"><div class="tube"><canvas id="scr" width="320" height="200" tabindex="0" aria-label="Экран игры"></canvas>
-<div id="cover"><strong id="ttl">Elite, 1987</strong><p id="msg">Игра на месте. Нажмите «Запустить».</p><p id="err" hidden></p>
-<button id="pick">Запустить</button></div><div id="hint" role="status" hidden></div></div></div>
-<div class="brand"><h1>Elite 1987</h1><span class="led" id="led"><i></i><span id="stat">Выключен</span></span></div></div>
+<div class="mon"><div id="wrap"><div class="tube"><canvas id="scr" width="320" height="200" tabindex="0" aria-label="Game screen"></canvas>
+<div id="cover"><strong id="ttl">Elite, 1987</strong><p id="msg">The game is ready. Press “Start”.</p><p id="err" hidden></p>
+<button id="pick">Start</button></div><div id="hint" role="status" hidden></div></div></div>
+<div class="brand"><h1>Elite 1987</h1><span class="led" id="led"><i></i><span id="stat">Off</span></span></div></div>
 <div class="bar">
-<button id="full">Во весь экран</button>
-<select id="speed" aria-label="Скорость процессора"><option value="330">XT, 4,77 МГц</option><option value="700" selected>Турбо XT, 8 МГц</option><option value="1800">AT 286</option><option value="4500">Быстрый 386</option></select>
-<label class="b"><input type="checkbox" id="snd" checked>Звук</label>
-<label class="b"><input type="checkbox" id="mou">Захват мыши</label>
-<button id="reset">Перезагрузить</button>
+<button id="full">Fullscreen</button>
+<select id="speed" aria-label="CPU speed"><option value="330">XT, 4.77 MHz</option><option value="700" selected>Turbo XT, 8 MHz</option><option value="1800">AT 286</option><option value="4500">Fast 386</option></select>
+<label class="b"><input type="checkbox" id="snd" checked>Sound</label>
+<label class="b"><input type="checkbox" id="mou">Capture mouse</label>
+<button id="reset">Restart</button>
 </div>
 
 <style>
@@ -60,35 +60,35 @@ summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:
 .cols p{margin:0 0 12px;max-width:65ch}ul{list-style:none;margin:0 0 14px;padding:0}li{display:flex;align-items:center;gap:10px;padding:4px 0;border-bottom:1px solid #6a2023}li span{flex:1}
 </style>
 <div class="pads">
-<div><h2>Полёт</h2><div class="cross" id="cross"></div></div>
-<div><h2>Бой и прыжки</h2><div class="keys" id="fight"></div></div>
-<div><h2>Экраны</h2><div class="keys" id="fn"></div></div>
+<div><h2>Flight</h2><div class="cross" id="cross"></div></div>
+<div><h2>Combat and jumps</h2><div class="keys" id="fight"></div></div>
+<div><h2>Screens</h2><div class="keys" id="fn"></div></div>
 </div>
-<details id="kb"><summary>Полная клавиатура, чтобы набрать имя файла</summary><div id="rows"></div></details>
+<details id="kb"><summary>Full keyboard, for typing a file name</summary><div id="rows"></div></details>
 </main>
 <section class="dk"><div class="in cols">
-<div><h2>Сохранения</h2><p>На станции нажмите Esc, затем S, введите имя и Enter. Загрузка там же: L, имя, Enter. Страница запоминает файлы в этом браузере.</p><ul id="saves"></ul><div class="bar" style="justify-content:flex-start;margin:0"><button id="exp" hidden>Скачать копию</button><button id="imp">Вернуть из копии</button><input type="file" id="impf" accept=".json" hidden></div><p id="smsg" role="status"></p></div>
-<div><h2>Мышь и геймпад</h2><p>В меню Esc на станции выберите M для мыши или J для джойстика. На вопрос «IBM или Amstrad» ответьте I.</p><p>Для мыши включите «Захват мыши» и щёлкните по экрану. Отпустить её можно клавишей Esc, а меню игры при этом открывает клавиша Ё (`).</p></div>
-<div><h2>Пауза в полёте</h2><p>Esc останавливает игру. То же делает клавиша Ё (`), она под Esc: в полном экране Esc может забрать браузер. Пробел продолжает полёт, A завершает его. S переключает звук, D меняет плавность руля, Y переворачивает вертикаль, F1–F10 задают частоту кадров.</p></div>
+<div><h2>Saves</h2><p>At a station, press Esc, then S, type a name and press Enter. Loading is in the same menu: L, name, Enter. The page keeps the files in this browser.</p><ul id="saves"></ul><div class="bar" style="justify-content:flex-start;margin:0"><button id="exp" hidden>Download backup</button><button id="imp">Restore from backup</button><input type="file" id="impf" accept=".json" hidden></div><p id="smsg" role="status"></p></div>
+<div><h2>Mouse and gamepad</h2><p>In the Esc menu at a station, choose M for mouse or J for joystick. Answer I to “IBM or Amstrad”.</p><p>For the mouse, turn on “Capture mouse” and click the screen. Esc releases it, so use the backquote key (`) to open the game menu.</p></div>
+<div><h2>Pause in flight</h2><p>Esc pauses the game. So does the backquote key (`) below it, because the browser may take over Esc in fullscreen. Space resumes, A ends the game. S toggles sound, D changes steering damping, Y flips the vertical axis, F1–F10 set the frame rate.</p></div>
 </div></section>
 <script>window.PC_WASM="@WASM@";</script>
 <script>{
 const $=i=>document.getElementById(i);
-// ---------- клавиши ----------
+// ---------- keys ----------
 const SC={Escape:1,Backquote:1,Minus:12,Equal:13,Backspace:14,Tab:15,BracketLeft:26,BracketRight:27,Enter:28,NumpadEnter:28,ControlLeft:29,ControlRight:29,Semicolon:39,Quote:40,ShiftLeft:42,Backslash:43,Comma:51,Period:52,Slash:53,ShiftRight:54,NumpadMultiply:55,AltLeft:56,Space:57,CapsLock:58,ArrowUp:72,ArrowLeft:75,ArrowRight:77,ArrowDown:80,Numpad8:72,Numpad4:75,Numpad6:77,Numpad2:80,NumpadSubtract:74,NumpadAdd:78};
 '1234567890'.split('').forEach((c,i)=>SC['Digit'+c]=2+i);
 [['QWERTYUIOP',16],['ASDFGHJKL',30],['ZXCVBNM',44]].forEach(([r,b])=>[...r].forEach((c,i)=>SC['Key'+c]=b+i));
 for(let i=1;i<11;i++)SC['F'+i]=58+i;
 const cap=([c,l,t])=>`<button class="k" data-c="${c}"><b>${l}</b>${t||''}</button>`;
-$('cross').innerHTML=[['Comma',',','медленнее'],['ArrowUp','↑','вниз носом'],['Period','.','быстрее'],['ArrowLeft','←','крен'],['Space','Пробел','огонь'],['ArrowRight','→','крен'],['Escape','Esc или Ё','пауза, диск'],['ArrowDown','↓','вверх носом'],['Enter','Enter','ввод']].map(cap).join('');
-$('fight').innerHTML=[['KeyT','T','взвести ракету'],['KeyM','M','пуск ракеты'],['KeyU','U','снять ракету'],['KeyI','I','опознать цель'],['KeyE','E','ECM'],['KeyB','B','бомба, купить'],['KeyJ','J','быстрый ход'],['KeyH','H','гиперпрыжок'],['KeyG','G','другая галактика'],['KeyC','C','автостыковка'],['KeyS','S','продать'],['KeyL','L','анти-ECM']].map(cap).join('');
-$('fn').innerHTML=[['F1','F1','взлёт, вид вперёд'],['F2','F2','продажа, назад'],['F3','F3','покупка, влево'],['F4','F4','оснащение, вправо'],['F5','F5','карта галактики'],['F6','F6','ближняя карта'],['F7','F7','о системе'],['F8','F8','цены'],['F9','F9','командир'],['F10','F10','трюм']].map(cap).join('');
+$('cross').innerHTML=[['Comma',',','slower'],['ArrowUp','↑','nose down'],['Period','.','faster'],['ArrowLeft','←','roll'],['Space','Space','fire'],['ArrowRight','→','roll'],['Escape','Esc or `','pause, disc'],['ArrowDown','↓','nose up'],['Enter','Enter','enter']].map(cap).join('');
+$('fight').innerHTML=[['KeyT','T','arm missile'],['KeyM','M','launch missile'],['KeyU','U','disarm missile'],['KeyI','I','identify target'],['KeyE','E','ECM'],['KeyB','B','bomb, buy'],['KeyJ','J','in-system jump'],['KeyH','H','hyperspace'],['KeyG','G','next galaxy'],['KeyC','C','auto-dock'],['KeyS','S','sell'],['KeyL','L','anti-ECM']].map(cap).join('');
+$('fn').innerHTML=[['F1','F1','launch, front view'],['F2','F2','sell, rear view'],['F3','F3','buy, left view'],['F4','F4','equip, right view'],['F5','F5','galaxy chart'],['F6','F6','local chart'],['F7','F7','system data'],['F8','F8','prices'],['F9','F9','commander'],['F10','F10','cargo']].map(cap).join('');
 $('rows').innerHTML=['1234567890','QWERTYUIOP','ASDFGHJKL','ZXCVBNM'].map(r=>'<div class="row">'+[...r].map(c=>cap([(c>='A'?'Key':'Digit')+c,c])).join('')+'</div>').join('')+'<div class="row">'+cap(['Backspace','⌫'])+cap(['Enter','↵'])+'</div>';
-// ---------- хранилище ----------
+// ---------- storage ----------
 let idb=null;const open=new Promise(r=>{try{const q=indexedDB.open('elite1987',1);q.onupgradeneeded=()=>q.result.createObjectStore('kv');q.onsuccess=()=>{idb=q.result;r()};q.onerror=()=>r()}catch{r()}});
 const get=k=>new Promise(r=>{if(!idb)return r();try{const q=idb.transaction('kv').objectStore('kv').get(k);q.onsuccess=()=>r(q.result);q.onerror=()=>r()}catch{r()}});
 const put=(k,v)=>{try{idb&&idb.transaction('kv','readwrite').objectStore('kv').put(v,k)}catch{}};
-// ---------- машина ----------
+// ---------- machine ----------
 let E=null,on=false,last=0,fver=0,saves={};
 const U=()=>new Uint8Array(E.memory.buffer);
 const ctx=$('scr').getContext('2d'),img=ctx.createImageData(320,200);
@@ -100,37 +100,37 @@ function putFiles(){for(let i=0;i<E.fileCount();i++)if(E.fileName(i))E.fileDel(i
  for(const n in saves){const d=saves[n],i=E.fileNew(d.length);if(i<0)break;const m=U(),p=E.fileNameBuf(i);for(let k=0;k<13;k++)m[p+k]=n.charCodeAt(k)||0;m.set(d.subarray(0,E.fileLen(i)),E.fileData(i))}fver=E.filesVer()}
 function pullFiles(){fver=E.filesVer();saves={};const m=U();for(let i=0;i<E.fileCount();i++){let p=E.fileName(i);if(!p)continue;let n='';while(m[p])n+=String.fromCharCode(m[p++]);const l=E.fileLen(i),d=E.fileData(i);if(l)saves[n]=m.slice(d,d+l)}put('files',saves);listSaves()}
 function listSaves(){const u=$('saves');u.textContent='';const ns=Object.keys(saves);
- for(const n of ns){const li=document.createElement('li'),s=document.createElement('span'),b=document.createElement('button');s.textContent=n;b.textContent='Удалить';b.onclick=()=>{if(b.dataset.q){delete saves[n];put('files',saves);if(E)putFiles();listSaves()}else{b.dataset.q=1;b.textContent='Точно удалить?'}};li.append(s,b);u.append(li)}
- if(!ns.length){const li=document.createElement('li');li.textContent='Пока пусто';u.append(li)}$('exp').hidden=!ns.length}
-// ---------- звук ----------
+ for(const n of ns){const li=document.createElement('li'),s=document.createElement('span'),b=document.createElement('button');s.textContent=n;b.textContent='Delete';b.onclick=()=>{if(b.dataset.q){delete saves[n];put('files',saves);if(E)putFiles();listSaves()}else{b.dataset.q=1;b.textContent='Really delete?'}};li.append(s,b);u.append(li)}
+ if(!ns.length){const li=document.createElement('li');li.textContent='Nothing yet';u.append(li)}$('exp').hidden=!ns.length}
+// ---------- sound ----------
 let ac=null,node=null,at=0;
 function audioOn(){if(!ac)try{ac=new AudioContext();const h=ac.createBiquadFilter(),l=ac.createBiquadFilter(),g=ac.createGain();h.type='highpass';h.frequency.value=40;l.type='lowpass';l.frequency.value=6500;g.gain.value=.16;h.connect(l).connect(g).connect(ac.destination);node=h}catch{ac=null}if(ac)ac.resume().catch(()=>{})}
 function sound(){const n=E.audioLen();if(ac&&ac.state==='running'&&n&&$('snd').checked){const b=ac.createBuffer(1,n,ac.sampleRate);b.copyToChannel(new Float32Array(E.memory.buffer,E.audio(),n),0);const t=ac.currentTime;if(at<t+.005||at>t+.25)at=t+.05;const s=ac.createBufferSource();s.buffer=b;s.connect(node);s.start(at);at+=n/ac.sampleRate}E.audioClear()}
-// ---------- цикл ----------
+// ---------- loop ----------
 function pads(){let g=null;try{g=[...navigator.getGamepads()].find(p=>p&&p.connected)}catch{}if(!g){E.joy(0,600,600,0);return}const ax=v=>Math.round(600+(Math.abs(v)<.12?0:v)*560);E.joy(1,ax(g.axes[0]||0),ax(g.axes[1]||0),(g.buttons[0]?.pressed?1:0)|(g.buttons[1]?.pressed?2:0))}
 function frame(t){if(!on)return;const dt=Math.max(0,Math.min(50,t-last));last=t;pads();E.run(Math.round(dt*1000));sound();
  img.data.set(new Uint8Array(E.memory.buffer,E.screen(),256000));ctx.putImageData(img,0,0);
  if(E.filesVer()!==fver)pullFiles();
- if(E.state()){off('Игра завершена','Вы вышли в DOS. Можно запустить снова.');return}requestAnimationFrame(frame)}
+ if(E.state()){off('Game over','You have exited to DOS. You can start again.');return}requestAnimationFrame(frame)}
 function led(s,b){$('stat').textContent=s;$('led').classList.toggle('on',b)}
-function off(t,m){on=false;down.clear();led('Выключен',false);$('ttl').textContent=t;$('msg').textContent=m;$('err').hidden=true;$('cover').hidden=false}
-async function start(){try{await loadCore()}catch(e){return fail('Браузер не запустил WebAssembly: '+e.message)}
+function off(t,m){on=false;down.clear();led('Off',false);$('ttl').textContent=t;$('msg').textContent=m;$('err').hidden=true;$('cover').hidden=false}
+async function start(){try{await loadCore()}catch(e){return fail('The browser could not run WebAssembly: '+e.message)}
  audioOn();E.audioRate(ac?ac.sampleRate:48000);
  E.boot();
- E.speed(+$('speed').value);putFiles();$('cover').hidden=true;led('Работает',true);$('scr').focus({preventScroll:true});if(!on){on=true;last=performance.now();requestAnimationFrame(frame)}}
+ E.speed(+$('speed').value);putFiles();$('cover').hidden=true;led('Running',true);$('scr').focus({preventScroll:true});if(!on){on=true;last=performance.now();requestAnimationFrame(frame)}}
 function fail(m){$('err').textContent=m;$('err').hidden=false;$('cover').hidden=false;}
-// ---------- события ----------
+// ---------- events ----------
 $('pick').onclick=start;
 $('reset').onclick=start;
 $('speed').onchange=e=>{if(E)E.speed(+e.target.value);try{localStorage.eliteSpeed=e.target.value}catch{}$('scr').focus({preventScroll:true})};
 try{if(localStorage.eliteSpeed)$('speed').value=localStorage.eliteSpeed}catch{}if(!$('speed').value)$('speed').value='700';
 $('snd').onchange=()=>$('scr').focus({preventScroll:true});
-// Esc в полном экране: где браузер разрешает, отдаём его игре (выход долгим нажатием), иначе её меню открывает клавиша Ё (`)
+// Esc in fullscreen: pass it to the game where the browser allows (hold to exit), otherwise the backquote key (`) opens the game menu
 let ht=0;const hint=t=>{clearTimeout(ht);$('hint').textContent=t;$('hint').hidden=!t;if(t)ht=setTimeout(()=>{$('hint').hidden=true},6000)};
 $('full').onclick=async()=>{const w=$('wrap');if(document.fullscreenElement)return document.exitFullscreen();
- try{await w.requestFullscreen()}catch{$('full').textContent='Полный экран недоступен';return}$('scr').focus();
+ try{await w.requestFullscreen()}catch{$('full').textContent='Fullscreen unavailable';return}$('scr').focus();
  let own=false;try{if(navigator.keyboard?.lock){await navigator.keyboard.lock(['Escape']);own=true}}catch{}
- if(document.fullscreenElement)hint(own?'Меню и пауза: Esc или Ё (`). Выйти из полного экрана: удерживайте Esc':'Меню и пауза в игре: клавиша Ё (`). Esc закрывает полный экран')};
+ if(document.fullscreenElement)hint(own?'Menu and pause: Esc or backquote (`). To leave fullscreen, hold Esc':'Game menu and pause: backquote key (`). Esc leaves fullscreen')};
 document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement){hint('');try{navigator.keyboard?.unlock?.()}catch{}}});
 const field=t=>t&&/^(SELECT|INPUT|SUMMARY)$/.test(t.tagName);
 addEventListener('keydown',e=>{if(!on||!SC[e.code]||e.metaKey||(e.ctrlKey&&e.code!=='ControlLeft'&&e.code!=='ControlRight')||field(e.target))return;if(e.target.tagName==='BUTTON'&&(e.code==='Tab'||e.code==='Enter'||e.code==='Space')&&e.target.matches(':focus-visible'))return;e.preventDefault();if(!e.repeat)press(e.code,true)});
@@ -142,10 +142,10 @@ let mb=0;const locked=()=>on&&document.pointerLockElement===$('scr');
 addEventListener('mousemove',e=>{if(locked())E.mouseMove(e.movementX*2,e.movementY*2)});
 for(const n of['mousedown','mouseup'])addEventListener(n,e=>{if(!locked())return;const b=e.button===2?2:1;mb=n==='mousedown'?mb|b:mb&~b;E.mouseBtn(mb)});
 $('scr').oncontextmenu=e=>e.preventDefault();
-// ---------- копия сохранений ----------
+// ---------- save backup ----------
 function save(name,data){const a=document.createElement('a'),u=URL.createObjectURL(new Blob([data],{type:'application/json'}));a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),5000)}
-$('exp').onclick=()=>{const o={};for(const n in saves)o[n]=btoa(String.fromCharCode(...saves[n]));save('elite-saves.json',JSON.stringify(o));$('smsg').textContent='Копия готова.'};
-$('imp').onclick=()=>$('impf').click();$('impf').onchange=async e=>{try{const o=JSON.parse(await e.target.files[0].text());let n=0;for(const k in o)if(/^[^\\/]{1,8}\.[A-Z0-9]{1,3}$/i.test(k)){saves[k.toUpperCase()]=Uint8Array.from(atob(o[k]),c=>c.charCodeAt(0));n++}put('files',saves);if(E)putFiles();listSaves();$('smsg').textContent='Возвращено файлов: '+n}catch{$('smsg').textContent='Это не копия сохранений.'}e.target.value=''};
+$('exp').onclick=()=>{const o={};for(const n in saves)o[n]=btoa(String.fromCharCode(...saves[n]));save('elite-saves.json',JSON.stringify(o));$('smsg').textContent='Backup ready.'};
+$('imp').onclick=()=>$('impf').click();$('impf').onchange=async e=>{try{const o=JSON.parse(await e.target.files[0].text());let n=0;for(const k in o)if(/^[^\\/]{1,8}\.[A-Z0-9]{1,3}$/i.test(k)){saves[k.toUpperCase()]=Uint8Array.from(atob(o[k]),c=>c.charCodeAt(0));n++}put('files',saves);if(E)putFiles();listSaves();$('smsg').textContent='Files restored: '+n}catch{$('smsg').textContent='This is not a save backup.'}e.target.value=''};
 open.then(async()=>{const old=await get('files')||{};saves={...old,...saves};listSaves()});
 listSaves();
 }</script>
