@@ -103,9 +103,23 @@ function listSaves(){const u=$('saves');u.textContent='';const ns=Object.keys(sa
  for(const n of ns){const li=document.createElement('li'),s=document.createElement('span'),b=document.createElement('button');s.textContent=n;b.textContent='Delete';b.onclick=()=>{if(b.dataset.q){delete saves[n];put('files',saves);if(E)putFiles();listSaves()}else{b.dataset.q=1;b.textContent='Really delete?'}};li.append(s,b);u.append(li)}
  if(!ns.length){const li=document.createElement('li');li.textContent='Nothing yet';u.append(li)}$('exp').hidden=!ns.length}
 // ---------- sound ----------
-let ac=null,node=null,at=0;
-function audioOn(){if(!ac)try{ac=new AudioContext();const h=ac.createBiquadFilter(),l=ac.createBiquadFilter(),g=ac.createGain();h.type='highpass';h.frequency.value=40;l.type='lowpass';l.frequency.value=6500;g.gain.value=.16;h.connect(l).connect(g).connect(ac.destination);node=h}catch{ac=null}if(ac)ac.resume().catch(()=>{})}
-function sound(){const n=E.audioLen();if(ac&&ac.state==='running'&&n&&$('snd').checked){const b=ac.createBuffer(1,n,ac.sampleRate);b.copyToChannel(new Float32Array(E.memory.buffer,E.audio(),n),0);const t=ac.currentTime;if(at<t+.005||at>t+.25)at=t+.05;const s=ac.createBufferSource();s.buffer=b;s.connect(node);s.start(at);at+=n/ac.sampleRate}E.audioClear()}
+// One continuous stream. It keeps about 60 ms in reserve, nudges the speed by up to 1% to hold it there,
+// and fades out instead of clicking when the page falls behind.
+class Speaker{
+ constructor(rate){this.want=rate*.06;this.q=new Float32Array(32768);this.w=this.r=this.last=0;this.on=false}
+ push(d){if(this.w-this.r+d.length>16384)this.r=this.w;for(const v of d)this.q[this.w++&32767]=v}
+ fill(o){for(let i=0;i<o.length;i++){const have=this.w-this.r;if(!this.on&&have>this.want)this.on=true;if(have<2)this.on=false;
+  if(this.on){const k=Math.floor(this.r),f=this.r-k,v=this.q[k&32767]*(1-f)+this.q[k+1&32767]*f;this.last+=(v-this.last)*.5;this.r+=1+Math.max(-.01,Math.min(.01,(have-this.want)/this.want*.01))}else this.last*=.998;
+  o[i]=this.last}}}
+const WORKLET=`${Speaker};registerProcessor('speaker',class extends AudioWorkletProcessor{constructor(){super();this.s=new Speaker(sampleRate);this.port.onmessage=e=>this.s.push(e.data)}process(_,[[o]]){this.s.fill(o);return true}})`;
+let ac=null,feed=null;
+function audioOn(){if(!ac)try{ac=new AudioContext();const hp=ac.createBiquadFilter(),l1=ac.createBiquadFilter(),l2=ac.createBiquadFilter(),g=ac.createGain();
+ hp.type='highpass';hp.frequency.value=60;hp.Q.value=0;l1.type=l2.type='lowpass';l1.frequency.value=l2.frequency.value=1800;l1.Q.value=-5.3;l2.Q.value=2.3;g.gain.value=.15; // a small, soft speaker
+ hp.connect(l1).connect(l2).connect(g).connect(ac.destination);
+ const old=()=>{const s=new Speaker(ac.sampleRate),n=ac.createScriptProcessor(1024,0,1);n.onaudioprocess=e=>s.fill(e.outputBuffer.getChannelData(0));n.connect(hp);ac.speaker=n;feed=d=>s.push(d)}; // no worklet: plain http or an old browser
+ if(!ac.audioWorklet)old();else ac.audioWorklet.addModule('data:text/javascript,'+encodeURIComponent(WORKLET)).then(()=>{const n=new AudioWorkletNode(ac,'speaker',{numberOfInputs:0,outputChannelCount:[1]});n.connect(hp);feed=d=>n.port.postMessage(d)}).catch(old)}catch{ac=null}
+ if(ac)ac.resume().catch(()=>{})}
+function sound(){const n=E.audioLen();if(feed&&ac.state==='running'&&n&&$('snd').checked)feed(new Float32Array(E.memory.buffer,E.audio(),n).slice());E.audioClear()}
 // ---------- loop ----------
 function pads(){let g=null;try{g=[...navigator.getGamepads()].find(p=>p&&p.connected)}catch{}if(!g){E.joy(0,600,600,0);return}const ax=v=>Math.round(600+(Math.abs(v)<.12?0:v)*560);E.joy(1,ax(g.axes[0]||0),ax(g.axes[1]||0),(g.buttons[0]?.pressed?1:0)|(g.buttons[1]?.pressed?2:0))}
 function frame(t){if(!on)return;const dt=Math.max(0,Math.min(50,t-last));last=t;pads();E.run(Math.round(dt*1000));sound();
