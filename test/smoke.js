@@ -40,9 +40,9 @@ E.key(200); E.speed(700); run(300);
 if (pics > 36) { console.error('Torn screens: pictures in 3 s', pics); process.exit(1); }
 // charts: the cross must obey a short press on the fastest CPU too
 E.boot(); E.speed(4500); run(5000); key(57); run(2000); key(57); run(2000); key(64); run(2000);
-const cross = () => { const p = new Uint32Array(E.memory.buffer, E.screen(), 64000); let n = 0, x = 0; for (let i = 320 * 26; i < 320 * 170; i++) if (p[i] === 0xFF55FF55 && i % 320 > 33 && i % 320 < 300) n++, x += i % 320; return x / n; };
+const cross = () => { const p = new Uint32Array(E.memory.buffer, E.screen(), 64000); let n = 0, x = 0; for (let i = 320 * 43; i < 64000; i++) if (p[i] === 0xFF55FF55 && i % 320 > 33 && i % 320 < 300) n++, x += i % 320; return x / n; };
 const x0 = cross(); key(77, 300); run(1500);
-if (!(cross() - x0 > 2 && cross() - x0 < 11)) { console.error('Chart cross moved by', cross() - x0); process.exit(1); }
+if (!(cross() - x0 >= 2 && cross() - x0 <= 8)) { console.error('Chart cross moved by', cross() - x0); process.exit(1); }
 E.boot(); E.speed(700); run(5000); key(57); run(2000); key(57); run(2000);
 let seed = 5; const rnd = n => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) % n;
 const keys = [16, 30, 24, 25, 57, 51, 52, 20, 50, 22, 23, 35, 36, 46, 48, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 72, 75, 77, 80];

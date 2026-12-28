@@ -110,9 +110,9 @@ static u8 in8(u16 p) {
     case 0x3DA: {
       if (line < 224 || line >= 240) return 0;
       // On the two charts the game moves and speeds up the cross once per retrace, with no other limit: a fast CPU made it fly away.
-      // There (seen by the return address) a retrace is reported 20 times a second, the pace of an 8 MHz XT.
+      // There (seen by the return address) a retrace is reported 10 times a second, about the pace of a 4.77 MHz XT.
       u16 from = ip == 0x5E1 ? rw(s[SS], r[SP] + 4) : 0;
-      if (from == 0xDC4 || from == 0xFEA) { if (clk - chartT < 57000) return 0; chartT = clk; }
+      if (from == 0xDC4 || from == 0xFEA) { if (clk - chartT < 117000) return 0; chartT = clk; }
       return 8;
     }
   }
