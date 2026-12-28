@@ -37,6 +37,14 @@ for (let t = 0; t < 3000; t += 5) {
   for (let y = 14; y < 136; y++) now += Buffer.from(E.memory.buffer, E.screen() + (y * 320 + 33) * 4, 254 * 4).toString('latin1'); if (now !== was) pics++; was = now;
 }
 E.key(200); E.speed(700); run(300);
+// steering: the pitch must speed up step by step, stop at half of the original limit (23) and die out after the key is released
+{
+  const mem = Buffer.from(E.memory.buffer), bin = fs.readFileSync(path.join(__dirname, '..', 'elite.bin'));
+  const pitch = mem.lastIndexOf(bin.subarray(0x7546, 0x7586)) - 0x7546 + 0x8F40 + 0xA334;
+  const seen = [], watch = ms => { for (let t = 0; t < ms; t += 5) { E.run(5000); E.audioClear(); const v = mem.readInt8(pitch); if (v !== seen[seen.length - 1]) seen.push(v); } };
+  run(1500); E.key(72); watch(1500); E.key(200); watch(1500);
+  if (seen.join() !== '0,1,3,6,10,12,9,6,3,0') { console.error('Pitch rates', seen.join()); process.exit(1); }
+}
 if (pics > 36) { console.error('Torn screens: pictures in 3 s', pics); process.exit(1); }
 // charts: the cross must obey a short press on the fastest CPU too
 E.boot(); E.speed(4500); run(5000); key(57); run(2000); key(57); run(2000); key(64); run(2000);

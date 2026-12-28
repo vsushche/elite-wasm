@@ -245,6 +245,14 @@ static u32 str1(u8 op) {                                     // one step of a st
   }
   return 1;
 }
+// The ship turns too fast to aim: the game lets the roll (AL) and pitch (AH) rates grow to 23, here they stop at half of that.
+// Called when the steering routine returns to the flight loop; A7B4 is where that routine keeps the rates between frames.
+#define MAXTURN 12
+static u8 half(u8 v) { s8 a = (s8)v; return a > MAXTURN ? MAXTURN : a < -MAXTURN ? -MAXTURN : a; }
+static void slowTurn() {
+  u8 *keep = M + 0x8100 + 0x8F40 + 0xA7B4;
+  r[AX] = half(r[AX]) | half(r[AX] >> 8) << 8; keep[0] = half(keep[0]); keep[1] = half(keep[1]);
+}
 static u32 step() {                                          // returns the instruction's "weight"
   sov = -1; int rep = 0; u8 op; u32 cost = 1; u16 start = ip;
   for (;;) { op = f8(); if ((op & 0xE7) == 0x26) sov = op >> 3 & 3; else if (op == 0xF3) rep = 1; else break; }
@@ -279,7 +287,7 @@ static u32 step() {                                          // returns the inst
       // REP runs in slices of 8, as on a real 8086 an interrupt can come in the middle: the sound depends on it
       if (!rep) str1(op); else { u32 n = 0; int cmp = (op & 0xFE) == 0xA6; while (r[CX]) { str1(op); r[CX]--; n++; if (cmp && !zf) break; if (n == 8 && r[CX]) { ip = start; break; } } cost += n; } break;
     case 0xB0 ... 0xB7: R8(op & 7) = f8(); break; case 0xB8 ... 0xBF: r[op & 7] = f16(); break;
-    case 0xC3: ip = pop(); break;
+    case 0xC3: ip = pop(); if (ip == 0x84DC) slowTurn(); break;
     case 0xC6: modrm(); { u8 v = f8(); p8(v); } break; case 0xC7: modrm(); { u16 v = f16(); p16(v); } break;
     case 0xCB: ip = pop(); s[CS] = pop(); break;
     case 0xCD: intr(f8()); break; case 0xCF: ip = pop(); s[CS] = pop(); setf(pop()); break;
