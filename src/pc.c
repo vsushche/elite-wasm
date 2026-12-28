@@ -36,7 +36,7 @@ static u32 line;
 static u8 irr, isr;
 // PIT
 static u32 t0rel = 65536; static u8 t0hi; static u16 t0tmp;
-static u32 t2rel = 65536; static u8 t2hi; static u16 t2tmp; static u64 t2edge; static u8 t2lev;
+static u32 t2rel = 65536; static u8 t2hi; static u16 t2tmp; static u64 t2start;
 static u8 p61;
 // keyboard
 static u8 kq[64], kh, kt, port60; static u64 kNext;
@@ -48,7 +48,6 @@ static const u32 PAL[16] = { 0xFF000000, 0xFFAA0000, 0xFF00AA00, 0xFFAAAA00, 0xF
 // sound
 #define ABUF 8192
 static float ab[ABUF]; static u32 abn; static u32 aRate = 48000, aFrac;
-static float auSum, auLast; static u64 auPrev, auFrom;
 // mouse, joystick
 static s32 mdx, mdy; static u8 mbtn;
 static u8 joyOn, joyB; static u32 joyX = 600, joyY = 600; static u64 joyT;
@@ -64,22 +63,16 @@ static void drawLine(u32 y) {
     for (int i = 0; i < 40; i++, v += 2) for (int k = 7; k >= 0; k--) *o++ = PAL[FONT[v[0] * 8 + (y & 7)] >> k & 1 ? v[1] & 15 : v[1] >> 4];
   }
 }
-// The speaker level is averaged over each sample, so edges fall between samples instead of snapping to them
-static void mix() {
-  while (auPrev < clk) {
-    u64 e = clk; float v = p61 >> 1 & 1;
-    if (v && (p61 & 1)) {
-      if (t2rel < 60) v = .5f;                               // ultrasonic: the cone cannot follow
-      else { if (t2edge + t2rel < auPrev) t2edge = auPrev; while (t2edge <= auPrev) { t2lev ^= 1; t2edge += t2rel >> 1; } if (t2edge < e) e = t2edge; v = t2lev; }
-    }
-    auSum += v * (float)(e - auPrev); auPrev = e;
-  }
+static float spk() {
+  if (!(p61 & 2)) return 0; if (!(p61 & 1)) return 1;
+  if (t2rel < 60) return .5f;
+  float v = 0; for (int i = 0; i < 4; i++) v += ((clk + i * 6 - t2start) % t2rel) < t2rel / 2 ? .25f : 0; return v;
 }
 static void recalc() { u64 n = nextLine; if (nextT0 < n) n = nextT0; if (nextAu < n) n = nextAu; if (kh != kt && kNext < n) n = kNext; nextEv = n; }
 static void events() {
   while (clk >= nextLine) { if (line < 200) drawLine(line); nextLine += 76; if (++line == 262) line = 0; }
   if (clk >= nextT0) { irr |= 1; nextT0 += t0rel; if (nextT0 < clk) nextT0 = clk + t0rel; }
-  while (clk >= nextAu) { mix(); if (clk > auFrom) auLast = auSum / (float)(clk - auFrom); auSum = 0; auFrom = clk; if (abn < ABUF) ab[abn++] = auLast; aFrac += 1193182; nextAu += aFrac / aRate; aFrac %= aRate; }
+  while (clk >= nextAu) { if (abn < ABUF) ab[abn++] = spk(); aFrac += 1193182; nextAu += aFrac / aRate; aFrac %= aRate; }
   if (kh != kt && clk >= kNext && !(isr & 2) && !(irr & 2)) { port60 = kq[kt]; kt = (kt + 1) & 63; irr |= 2; kNext = clk + 2400; }
   else if (kh != kt && clk >= kNext) kNext = clk + 200;
   recalc();
@@ -100,8 +93,8 @@ static void out8(u16 p, u8 v) {                              // 3D4h, 3D5h, 3D8h
     case 0x20: isr &= isr - 1; break;
     case 0x43: t0hi = t2hi = 0; break;
     case 0x40: if (!t0hi) t0tmp = v; else { t0rel = t0tmp | v << 8; if (!t0rel) t0rel = 65536; nextT0 = clk + t0rel; recalc(); } t0hi ^= 1; break;
-    case 0x42: mix(); if (!t2hi) t2tmp = v; else { t2rel = t2tmp | v << 8; if (!t2rel) t2rel = 65536; } t2hi ^= 1; break;
-    case 0x61: mix(); p61 = v; break;
+    case 0x42: if (!t2hi) t2tmp = v; else { t2rel = t2tmp | v << 8; if (!t2rel) t2rel = 65536; t2start = clk; } t2hi ^= 1; break;
+    case 0x61: p61 = v; break;
     case 0x201: joyT = clk; break;
     case 0x3D9: r3d9 = v; break;
   }
@@ -310,7 +303,7 @@ X void boot() {                                              // resets the machi
   for (int i = 0; i < 256; i++) { u32 a = 0xFE000 + i * 4; M[a] = 0xF1; M[a + 1] = 0xCF; *(u16 *)(M + i * 4) = 0xE000 + i * 4; *(u16 *)(M + i * 4 + 2) = 0xF000; }
   M[0x8000] = 0xCD; M[0x8001] = 0x20;                        // PSP: the game exits through INT 20h
   s[DS] = s[ES] = 0x800; s[CS] = 0x810; ip = 0; s[SS] = 0x1BFA; r[SP] = 0x3F8; iff = 1; cf = zf = sf = df = of = 0;
-  irr = isr = 0; clk = auPrev = auFrom = t2edge = 0; auSum = auLast = 0; nextLine = 76; nextT0 = 65536; nextAu = 24; line = 0; t0rel = 65536; t0hi = 0; p61 = 0; kh = kt = 0; kNext = 0; exited = 0; lastUnknown = 0; abn = 0; gfx = 0; recalc();
+  irr = isr = 0; clk = 0; nextLine = 76; nextT0 = 65536; nextAu = 24; line = 0; t0rel = 65536; t0hi = 0; p61 = 0; kh = kt = 0; kNext = 0; exited = 0; lastUnknown = 0; abn = 0; gfx = 0; recalc();
   for (u32 i = 0; i < sizeof BIN; i++) M[0x8100 + i] = BIN[i];   // 0810:0000
 }
 X u32 run(u32 us) {                                          // run for this many microseconds of machine time
