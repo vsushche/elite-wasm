@@ -1,0 +1,3 @@
+# GitHub Pages: на сайт попадает только эмулятор, без файлов игры
+title: Elite 1987 в браузере
+exclude: [elite.bin, elite.html, README.md, src, test, build.sh]
