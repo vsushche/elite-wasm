@@ -16,7 +16,7 @@ The page also has on-screen keys, a CPU speed selector, a sound toggle, mouse ca
 
 `elite.bin` is the game's memory right after EXEPACK unpacking: 98,592 bytes, addressed to load at `0810:0000`. It has no header, execution starts at the first byte, and the stack is at `1BFA:03F8`. Game version: `Release:V2 (TF) 8-12-87`.
 
-`.img` files and `ELITE.EXE` are not supported. A converter for them is in the history: commit `adfb469`, `tools/unpack.js` (command line) with the unpacking code in `docs/unpack.js`.
+`.img` files and `ELITE.EXE` are not supported.
 
 ## What is emulated
 
