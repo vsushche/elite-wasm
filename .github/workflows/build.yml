@@ -27,14 +27,12 @@ jobs:
       - name: Сборка
         run: sh build.sh
       - name: Тест
-        run: |
-          node test/smoke.js
-          node test/smoke.js index.html elite.bin
+        run: node test/smoke.js
       - name: Сохранить сборку
         run: |
-          git add elite.html index.html
+          git add index.html
           if git diff --cached --quiet; then echo 'Сборка не изменилась'; exit 0; fi
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git commit -m 'Rebuild elite.html and index.html'
+          git commit -m 'Rebuild index.html'
           git push

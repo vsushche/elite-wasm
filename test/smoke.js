@@ -1,12 +1,10 @@
-// node test/smoke.js                        : проверяет elite.html
-// node test/smoke.js index.html elite.bin   : проверяет сайт, игра берётся из файла
+// node test/smoke.js : проверяет index.html
 // Запускает игру без экрана и жмёт случайные клавиши
 const fs = require('fs'), path = require('path');
-const html = fs.readFileSync(path.join(__dirname, '..', process.argv[2] || 'elite.html'), 'utf8');
+const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
 const wasm = Buffer.from(html.match(/PC_WASM="([^"]+)"/)[1], 'base64');
 const E = new WebAssembly.Instance(new WebAssembly.Module(wasm)).exports;
 E.boot();
-if (process.argv[3]) new Uint8Array(E.memory.buffer).set(fs.readFileSync(process.argv[3]), E.gameAt());
 E.speed(700);
 let time = 0;
 const run = ms => { time += ms; for (let t = 0; t < ms; t += 10) { E.run(10000); E.audioClear(); } };

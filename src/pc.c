@@ -5,9 +5,7 @@ typedef unsigned char u8; typedef signed char s8; typedef unsigned short u16; ty
 typedef unsigned int u32; typedef int s32; typedef unsigned long long u64;
 #define X __attribute__((visibility("default")))
 #include "font.h"
-#ifdef GAME
 #include "../game.h"                                         // elite.bin в виде массива, создаёт build.sh
-#endif
 
 static u8 M[0x100000];
 static u16 r[8], s[4], ip;                 // AX CX DX BX SP BP SI DI / ES CS SS DS
@@ -300,18 +298,13 @@ X s32 fileNew(u32 len) { for (int i = 0; i < NF; i++) if (!F[i].used) { F[i].use
 X char *fileNameBuf(u32 i) { return F[i].name; }
 X void fileDel(u32 i) { F[i].used = 0; fver++; }
 
-#ifndef GAME
-X u8 *gameAt() { return M + 0x8100; }                        // сайт: сюда страница копирует elite.bin после boot()
-#endif
 X void boot() {                                              // сбрасывает машину и кладёт игру в память
   for (u32 i = 0; i < sizeof M; i++) M[i] = 0; for (int i = 0; i < 8; i++) r[i] = 0;
   for (int i = 0; i < 256; i++) { u32 a = 0xFE000 + i * 4; M[a] = 0xF1; M[a + 1] = 0xCF; *(u16 *)(M + i * 4) = 0xE000 + i * 4; *(u16 *)(M + i * 4 + 2) = 0xF000; }
   M[0x8000] = 0xCD; M[0x8001] = 0x20;                        // PSP: выход из игры через INT 20h
   s[DS] = s[ES] = 0x800; s[CS] = 0x810; ip = 0; s[SS] = 0x1BFA; r[SP] = 0x3F8; iff = 1; cf = zf = sf = df = of = 0;
   irr = isr = 0; clk = 0; nextLine = 76; nextT0 = 65536; nextAu = 24; line = 0; t0rel = 65536; t0hi = 0; p61 = 0; kh = kt = 0; kNext = 0; exited = 0; lastUnknown = 0; abn = 0; gfx = 0; recalc();
-#ifdef GAME
   for (u32 i = 0; i < sizeof BIN; i++) M[0x8100 + i] = BIN[i];   // 0810:0000
-#endif
 }
 X u32 run(u32 us) {                                          // отработать столько микросекунд машинного времени
   u64 end = clk + (u64)us * 1193182 / 1000000; u32 n = 0;
