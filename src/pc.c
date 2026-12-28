@@ -215,7 +215,7 @@ static u32 str1(u8 op) {                                     // one step of a st
   return 1;
 }
 static u32 step() {                                          // returns the instruction's "weight"
-  sov = -1; int rep = 0; u8 op; u32 cost = 1;
+  sov = -1; int rep = 0; u8 op; u32 cost = 1; u16 start = ip;
   for (;;) { op = f8(); if ((op & 0xE7) == 0x26) sov = op >> 3 & 3; else if (op == 0xF3) rep = 1; else break; }
   if (op < 0x40 && (op & 7) < 6) {
     int a = op >> 3, w = op & 1; u32 v;
@@ -245,7 +245,8 @@ static u32 step() {                                          // returns the inst
     case 0xA2: wb(s[sov >= 0 ? sov : DS], f16(), AL); break; case 0xA3: ww(s[sov >= 0 ? sov : DS], f16(), r[AX]); break;
     case 0xA8: alu(4, AL, f8(), 0); break; case 0xA9: alu(4, r[AX], f16(), 1); break;
     case 0xA4 ... 0xA7: case 0xAA: case 0xAB:
-      if (!rep) str1(op); else { u32 n = 0; int cmp = (op & 0xFE) == 0xA6; while (r[CX]) { str1(op); r[CX]--; n++; if (cmp && !zf) break; } cost += n; } break;
+      // REP runs in slices of 8, as on a real 8086 an interrupt can come in the middle: the sound depends on it
+      if (!rep) str1(op); else { u32 n = 0; int cmp = (op & 0xFE) == 0xA6; while (r[CX]) { str1(op); r[CX]--; n++; if (cmp && !zf) break; if (n == 8 && r[CX]) { ip = start; break; } } cost += n; } break;
     case 0xB0 ... 0xB7: R8(op & 7) = f8(); break; case 0xB8 ... 0xBF: r[op & 7] = f16(); break;
     case 0xC3: ip = pop(); break;
     case 0xC6: modrm(); { u8 v = f8(); p8(v); } break; case 0xC7: modrm(); { u16 v = f16(); p16(v); } break;

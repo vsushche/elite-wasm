@@ -6,6 +6,18 @@ const wasm = Buffer.from(html.match(/PC_WASM="([^"]+)"/)[1], 'base64');
 const E = new WebAssembly.Instance(new WebAssembly.Module(wasm)).exports;
 E.boot();
 E.speed(700);
+// title tune: notes must not break off while the game copies the picture (the level froze for 6 ms every frame)
+E.audioRate(48000); E.audioClear();
+let same = 0, prev = -1, broken = 0;
+for (let t = 0; t < 8000; t += 10) {
+  E.run(10000);
+  for (const v of new Float32Array(E.memory.buffer, E.audio(), E.audioLen())) {
+    if (v === prev) same++; else { if (t > 2000 && same > 150 && prev !== 0.5) broken++; same = 0; prev = v; }
+  }
+  E.audioClear();
+}
+if (broken) { console.error('Title tune: broken notes', broken); process.exit(1); }
+E.boot(); E.speed(700);
 let time = 0;
 const run = ms => { time += ms; for (let t = 0; t < ms; t += 10) { E.run(10000); E.audioClear(); } };
 const key = (c, hold = 120) => { E.key(c); run(hold); E.key(c | 128); run(60); };
