@@ -28,10 +28,19 @@ key(31); run(500); [30, 48, 46, 28].forEach(k => key(k)); run(2500); key(57); ru
 const list = new Uint32Array(E.memory.buffer, E.screen(), 64000).subarray(320 * 100, 320 * 112);
 if (!list.includes(0xFFFFFFFF)) { console.error('Catalogue is empty'); process.exit(1); }
 key(57); run(500);
+// tearing: on the slowest CPU the beam overtakes the copying, so a torn screen would add one more picture per frame
+E.speed(330); key(59); run(12000); E.key(72); run(600);
+let pics = 0, was = '';
+for (let t = 0; t < 3000; t += 5) {
+  E.run(5000); E.audioClear();
+  const now = Buffer.from(E.memory.buffer, E.screen(), 256000).toString('latin1'); if (now !== was) pics++; was = now;
+}
+E.key(200); E.speed(700); run(300);
+if (pics > 36) { console.error('Torn screens: pictures in 3 s', pics); process.exit(1); }
 let seed = 5; const rnd = n => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) % n;
 const keys = [16, 30, 24, 25, 57, 51, 52, 20, 50, 22, 23, 35, 36, 46, 48, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 72, 75, 77, 80];
 for (let i = 0; i < 1000; i++) {
   key(keys[rnd(keys.length)], 50 + rnd(900));
   if (E.state() || E.unknown()) { console.error('Failed at step', i, 'state', E.state(), 'op', E.unknown().toString(16)); process.exit(1); }
 }
-console.log('OK, game time, s:', Math.round(time / 1000));
+console.log('OK, pictures in 3 s on an XT:', pics, ', game time, s:', Math.round(time / 1000));

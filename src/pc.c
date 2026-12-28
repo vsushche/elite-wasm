@@ -42,7 +42,8 @@ static u8 p61;
 static u8 kq[64], kh, kt, port60; static u64 kNext;
 // CGA: 40x25 text or 320x200 graphics
 static u8 gfx, r3d9;
-static u32 fb[2][320 * 200]; static u8 back;                 // the beam draws one screen while the page shows the other
+static u32 fb[2][320 * 200]; static u8 back;                 // one screen is being drawn while the page shows the other
+static u8 pal[200], due; static u64 copyT;                   // palette of each line, a screen is due, when the game last copied a row
 static const u32 PAL[16] = { 0xFF000000, 0xFFAA0000, 0xFF00AA00, 0xFFAAAA00, 0xFF0000AA, 0xFFAA00AA, 0xFF0055AA, 0xFFAAAAAA,
   0xFF555555, 0xFFFF5555, 0xFF55FF55, 0xFFFFFF55, 0xFF5555FF, 0xFFFF55FF, 0xFF55FFFF, 0xFFFFFFFF };
 // sound
@@ -52,7 +53,7 @@ static float ab[ABUF]; static u32 abn; static u32 aRate = 48000, aFrac;
 static s32 mdx, mdy; static u8 mbtn;
 static u8 joyOn, joyB; static u32 joyX = 600, joyY = 600; static u64 joyT;
 
-static void drawLine(u32 y) {
+static void drawLine(u32 y) { u8 r3d9 = pal[y];
   u32 *o = fb[back] + y * 320;
   if (gfx) {
     u8 *v = M + 0xB8000 + (y & 1) * 0x2000 + (y >> 1) * 80; int c = (r3d9 >> 5 & 1) + (r3d9 & 16 ? 8 : 0);
@@ -80,6 +81,9 @@ static float smooth(int on) {
   float v = wave == 3 ? saw(ph, inc2) * 1.6f : wave == 4 ? (ph < .5f ? 4 * ph - 1 : 3 - 4 * ph) * 1.8f : sine(ph) * (wave == 2 ? 1.6f : 1.3f); if (wave == 1) v += .3f * sine(ph * 3) + .1f * sine(ph * 5);
   return .5f + .5f * env * v;
 }
+// A real beam can overtake the copying: on a slow XT it does so in every frame and the picture tears.
+// So the screen is drawn in one go, and not while the game is still copying (rows follow each other within 1/3 ms).
+static void show() { due = 0; for (int y = 0; y < 200; y++) drawLine(y); back ^= 1; }
 static float spk() {
   if (!(p61 & 2)) return 0; if (!(p61 & 1)) return 1;
   int on = t2rel >= 60;                                      // below that the tone is ultrasonic: a rest
@@ -89,7 +93,7 @@ static float spk() {
 }
 static void recalc() { u64 n = nextLine; if (nextT0 < n) n = nextT0; if (nextAu < n) n = nextAu; if (kh != kt && kNext < n) n = kNext; nextEv = n; }
 static void events() {
-  while (clk >= nextLine) { if (line < 200) drawLine(line); else if (line == 200) back ^= 1; nextLine += 76; if (++line == 262) line = 0; }
+  while (clk >= nextLine) { if (line < 200) pal[line] = r3d9; else if (line == 200) due = 1; if (due && clk - copyT > 400) show(); nextLine += 76; if (++line == 262) line = 0; }
   if (clk >= nextT0) { irr |= 1; nextT0 += t0rel; if (nextT0 < clk) nextT0 = clk + t0rel; }
   while (clk >= nextAu) { if (abn < ABUF) ab[abn++] = spk(); aFrac += 1193182; nextAu += aFrac / aRate; aFrac %= aRate; }
   if (kh != kt && clk >= kNext && !(isr & 2) && !(irr & 2)) { port60 = kq[kt]; kt = (kt + 1) & 63; irr |= 2; kNext = clk + 2400; }
@@ -227,7 +231,8 @@ static int cond(int c) { int v; switch (c >> 1) { case 0: v = of; break; case 1:
 static u32 str1(u8 op) {                                     // one step of a string instruction
   int w = op & 1, d = (df ? -1 : 1) * (w ? 2 : 1); u16 src = s[sov >= 0 ? sov : DS];
   switch (op & 0xFE) {
-    case 0xA4: if (w) ww(s[ES], r[DI], rw(src, r[SI])); else wb(s[ES], r[DI], rb(src, r[SI])); r[SI] += d; r[DI] += d; break;
+    case 0xA4: if (s[ES] == 0xB800) copyT = clk;
+      if (w) ww(s[ES], r[DI], rw(src, r[SI])); else wb(s[ES], r[DI], rb(src, r[SI])); r[SI] += d; r[DI] += d; break;
     case 0xA6: if (w) alu(7, rw(src, r[SI]), rw(s[ES], r[DI]), 1); else alu(7, rb(src, r[SI]), rb(s[ES], r[DI]), 0); r[SI] += d; r[DI] += d; break;
     case 0xAA: if (w) ww(s[ES], r[DI], r[AX]); else wb(s[ES], r[DI], AL); r[DI] += d; break;
   }
@@ -324,7 +329,7 @@ X void boot() {                                              // resets the machi
   for (int i = 0; i < 256; i++) { u32 a = 0xFE000 + i * 4; M[a] = 0xF1; M[a + 1] = 0xCF; *(u16 *)(M + i * 4) = 0xE000 + i * 4; *(u16 *)(M + i * 4 + 2) = 0xF000; }
   M[0x8000] = 0xCD; M[0x8001] = 0x20;                        // PSP: the game exits through INT 20h
   s[DS] = s[ES] = 0x800; s[CS] = 0x810; ip = 0; s[SS] = 0x1BFA; r[SP] = 0x3F8; iff = 1; cf = zf = sf = df = of = 0;
-  irr = isr = 0; clk = 0; nextLine = 76; nextT0 = 65536; nextAu = 24; line = 0; t0rel = 65536; t0hi = 0; p61 = 0; kh = kt = 0; kNext = 0; exited = 0; lastUnknown = 0; abn = 0; gfx = 0; recalc();
+  irr = isr = 0; clk = copyT = 0; due = 0; nextLine = 76; nextT0 = 65536; nextAu = 24; line = 0; t0rel = 65536; t0hi = 0; p61 = 0; kh = kt = 0; kNext = 0; exited = 0; lastUnknown = 0; abn = 0; gfx = 0; recalc();
   for (u32 i = 0; i < sizeof BIN; i++) M[0x8100 + i] = BIN[i];   // 0810:0000
 }
 X u32 run(u32 us) {                                          // run for this many microseconds of machine time
