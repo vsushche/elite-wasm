@@ -10,7 +10,7 @@ The rights to Elite belong to its authors and publishers.
 
 Open the site, or save the page as `index.html` and open that file in a browser. It is a single file and needs no server. The only external resource is two fonts from Google Fonts; offline, the page uses fallback fonts.
 
-The page also has on-screen keys, a CPU speed selector, a pause button (the lamp under the screen), snapshots of the whole machine every minute of play (the last five, with a picture, one click to go back), a sound toggle, a choice of tune sound (square wave as in 1987, soft, sine, saw or triangle), mouse capture and fullscreen. The ship's top roll and pitch rates are half of the original ones, so it is easier to aim; `MAXTURN` in `src/pc.c` sets the limit (the original is 23). Save files can be downloaded as a backup and restored from it.
+The page also has on-screen keys, a CPU speed selector, a pause button (the lamp under the screen), snapshots of the whole machine every minute of play (the last five, with a picture, one click to go back), a sound selector (off, square wave as in 1987, soft, sine, saw or triangle), mouse capture and fullscreen. The ship's top roll and pitch rates are half of the original ones, so it is easier to aim; `MAXTURN` in `src/pc.c` sets the limit (the original is 23). Save files can be downloaded as a backup and restored from it.
 
 ## The game image
 
