@@ -63,18 +63,21 @@ static void drawLine(u32 y) {
     for (int i = 0; i < 40; i++, v += 2) for (int k = 7; k >= 0; k--) *o++ = PAL[FONT[v[0] * 8 + (y & 7)] >> k & 1 ? v[1] & 15 : v[1] >> 4];
   }
 }
-// Timer channel 2 plays the tune. Besides the real square wave it can be drawn as a softer wave or a pure sine.
+// Timer channel 2 plays the tune. Besides the real square wave it can be drawn as a softer wave, a pure sine or a saw.
 // The phase runs on through note changes and the volume ramps over 4 ms, so there are no clicks.
-static u8 wave; static float ph, env, inc2;                  // 0 square, 1 soft, 2 sine
+static u8 wave; static float ph, env, inc2;                  // 0 square, 1 soft, 2 sine, 3 saw
 static float sine(float x) {                                 // x in turns
   x -= (int)x; x = x < .5f ? x * 2 : x * 2 - 2; float a = x < 0 ? -x : x, y = 4 * x * (1 - a);
   return y + .225f * (y * (y < 0 ? -y : y) - y);
+}
+static float saw(float t, float d) {                         // the drop is rounded over two samples, or high notes would alias
+  float v = 2 * t - 1; if (t < d) { t /= d; v -= 2 * t - t * t - 1; } else if (t > 1 - d) { t = (t - 1) / d; v -= t * t + 2 * t + 1; } return v;
 }
 static float smooth(int on) {
   float d = 250.f / aRate; if (on) inc2 = 1193182.f / t2rel / aRate;
   env += on ? d : -d; if (env > 1) env = 1; if (env < 0) env = 0;
   if ((ph += inc2) >= 1) ph -= 1;
-  float v = sine(ph) * (wave == 2 ? 1.6f : 1.3f); if (wave == 1) v += .3f * sine(ph * 3) + .1f * sine(ph * 5);
+  float v = wave == 3 ? saw(ph, inc2) * 1.6f : sine(ph) * (wave == 2 ? 1.6f : 1.3f); if (wave == 1) v += .3f * sine(ph * 3) + .1f * sine(ph * 5);
   return .5f + .5f * env * v;
 }
 static float spk() {
