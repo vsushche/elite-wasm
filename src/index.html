@@ -21,9 +21,9 @@ main{max-width:1240px;margin:0 auto;padding:16px}
 /* Square pixels: Elite draws its circles for them, at 4:3 the planets stretch into eggs */
 .tube{position:relative;aspect-ratio:8/5;box-sizing:content-box;background:#000;border-radius:14px;border:clamp(6px,1.2vw,14px) solid #1c1914;overflow:hidden}
 canvas{display:block;width:100%;height:100%;image-rendering:pixelated;touch-action:none}
-.brand{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 4px 16px;color:var(--dark)}
+.brand{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 4px 12px;color:var(--dark)}
 h1{font:400 clamp(12px,2vw,17px)/1.3 "Press Start 2P",monospace;margin:0}
-.led{display:flex;align-items:center;gap:8px;font-size:14px}.led i{width:12px;height:12px;border-radius:50%;background:#6b2320}.led.on i{background:#39d353}
+.led{background:#c6b993;border-bottom-color:#8f815f;display:flex;align-items:center;gap:8px;font-size:14px;min-width:112px}.led i{width:12px;height:12px;border-radius:50%;background:#6b2320}.led.run i{background:#2fbf49}.led.hold i{background:#ffb300}
 #cover{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:14px;text-align:center;padding:16px;background:#000;color:#fff}
 #cover p{margin:0;max-width:44ch}
 #cover strong{font:400 clamp(13px,2.4vw,20px)/1.5 "Press Start 2P",monospace;color:var(--yel)}
@@ -37,7 +37,7 @@ h1{font:400 clamp(12px,2vw,17px)/1.3 "Press Start 2P",monospace;margin:0}
 <div class="mon"><div id="wrap"><div class="tube"><canvas id="scr" width="320" height="200" tabindex="0" aria-label="Game screen"></canvas>
 <div id="cover"><strong id="ttl">Elite, 1987</strong><p id="msg">The game is ready. Press “Start”.</p><p id="err" hidden></p>
 <button id="pick">Start</button></div><div id="hint" role="status" hidden></div></div></div>
-<div class="brand"><h1>Elite 1987</h1><span class="led" id="led"><i></i><span id="stat">Off</span></span></div></div>
+<div class="brand"><h1>Elite 1987</h1><button class="led" id="led" title="Start"><i></i><span id="stat">Off</span></button></div></div>
 <div class="bar">
 <button id="full">Fullscreen</button>
 <select id="speed" aria-label="CPU speed"><option value="330">XT, 4.77 MHz</option><option value="700" selected>Turbo XT, 8 MHz</option><option value="1800">AT 286</option><option value="4500">Fast 386</option></select>
@@ -90,11 +90,11 @@ let idb=null;const open=new Promise(r=>{try{const q=indexedDB.open('elite1987',1
 const get=k=>new Promise(r=>{if(!idb)return r();try{const q=idb.transaction('kv').objectStore('kv').get(k);q.onsuccess=()=>r(q.result);q.onerror=()=>r()}catch{r()}});
 const put=(k,v)=>{try{idb&&idb.transaction('kv','readwrite').objectStore('kv').put(v,k)}catch{}};
 // ---------- machine ----------
-let E=null,on=false,last=0,fver=0,saves={};
+let E=null,on=false,paused=false,raf=0,last=0,fver=0,saves={};
 const U=()=>new Uint8Array(E.memory.buffer);
 const ctx=$('scr').getContext('2d'),img=ctx.createImageData(320,200);
 const down=new Set();
-const press=(c,d)=>{const s=SC[c];if(!s||!on)return;if(d){if(down.has(s))return;down.add(s);E.key(s)}else if(down.delete(s))E.key(s|128)};
+const press=(c,d)=>{const s=SC[c];if(!s||!on)return;if(d){if(paused||down.has(s))return;down.add(s);E.key(s)}else if(down.delete(s))E.key(s|128)};
 const release=()=>{for(const s of down)E.key(s|128);down.clear();document.querySelectorAll('.k.on').forEach(b=>b.classList.remove('on'))};
 const loadCore=async()=>{if(E)return;const b=Uint8Array.from(atob(window.PC_WASM),c=>c.charCodeAt(0));E=(await WebAssembly.instantiate(b)).instance.exports};
 function putFiles(){for(let i=0;i<E.fileCount();i++)if(E.fileName(i))E.fileDel(i);
@@ -109,20 +109,23 @@ function audioOn(){if(!ac)try{ac=new AudioContext();const h=ac.createBiquadFilte
 function sound(){const n=E.audioLen();if(ac&&ac.state==='running'&&n&&$('snd').checked){const b=ac.createBuffer(1,n,ac.sampleRate);b.copyToChannel(new Float32Array(E.memory.buffer,E.audio(),n),0);const t=ac.currentTime;const r=ac.sampleRate;if(at<(t+.005)*r||at>(t+.25)*r)at=Math.round((t+.05)*r);const s=ac.createBufferSource();s.buffer=b;s.connect(node);s.start(at/r);at+=n}E.audioClear()}
 // ---------- loop ----------
 function pads(){let g=null;try{g=[...navigator.getGamepads()].find(p=>p&&p.connected)}catch{}if(!g){E.joy(0,600,600,0);return}const ax=v=>Math.round(600+(Math.abs(v)<.12?0:v)*560);E.joy(1,ax(g.axes[0]||0),ax(g.axes[1]||0),(g.buttons[0]?.pressed?1:0)|(g.buttons[1]?.pressed?2:0))}
-function frame(t){if(!on)return;const dt=Math.max(0,Math.min(50,t-last));last=t;pads();E.run(Math.round(dt*1000));sound();
+function frame(t){if(!on||paused)return;const dt=Math.max(0,Math.min(50,t-last));last=t;pads();E.run(Math.round(dt*1000));sound();
  img.data.set(new Uint8Array(E.memory.buffer,E.screen(),256000));ctx.putImageData(img,0,0);
  if(E.filesVer()!==fver)pullFiles();
- if(E.state()){off('Game over','You have exited to DOS. You can start again.');return}requestAnimationFrame(frame)}
-function led(s,b){$('stat').textContent=s;$('led').classList.toggle('on',b)}
-function off(t,m){on=false;down.clear();led('Off',false);$('ttl').textContent=t;$('msg').textContent=m;$('err').hidden=true;$('cover').hidden=false}
+ if(E.state()){off('Game over','You have exited to DOS. You can start again.');return}raf=requestAnimationFrame(frame)}
+function led(s,b){$('stat').textContent=s;$('led').classList.toggle('run',b);$('led').classList.toggle('hold',on&&paused);$('led').title=s==='Off'?'Start':paused?'Resume':'Pause'}
+const go=()=>{cancelAnimationFrame(raf);last=performance.now();raf=requestAnimationFrame(frame)};
+// The lamp is a button: it stops the whole machine, with its clock and sound, and lets it run on from the same point
+function pause(){if(!on)return start();if(!paused)release();paused=!paused;led(paused?'Paused':'Running',!paused);if(!paused){audioOn();go()}$('scr').focus({preventScroll:true})}
+function off(t,m){on=paused=false;down.clear();led('Off',false);$('ttl').textContent=t;$('msg').textContent=m;$('err').hidden=true;$('cover').hidden=false}
 async function start(){try{await loadCore()}catch(e){return fail('The browser could not run WebAssembly: '+e.message)}
  audioOn();E.audioRate(ac?ac.sampleRate:48000);
  E.boot();
- E.speed(+$('speed').value);E.tune(+$('tune').value);putFiles();$('cover').hidden=true;led('Running',true);$('scr').focus({preventScroll:true});if(!on){on=true;last=performance.now();requestAnimationFrame(frame)}}
+ E.speed(+$('speed').value);E.tune(+$('tune').value);putFiles();$('cover').hidden=true;on=true;paused=false;led('Running',true);$('scr').focus({preventScroll:true});go()}
 function fail(m){$('err').textContent=m;$('err').hidden=false;$('cover').hidden=false;}
 // ---------- events ----------
 $('pick').onclick=start;
-$('reset').onclick=start;
+$('reset').onclick=start;$('led').onclick=pause;
 $('speed').onchange=e=>{if(E)E.speed(+e.target.value);try{localStorage.eliteSpeed=e.target.value}catch{}$('scr').focus({preventScroll:true})};
 try{if(localStorage.eliteSpeed)$('speed').value=localStorage.eliteSpeed}catch{}if(!$('speed').value)$('speed').value='700';
 $('tune').onchange=e=>{if(E)E.tune(+e.target.value);try{localStorage.eliteTune=e.target.value}catch{}$('scr').focus({preventScroll:true})};
