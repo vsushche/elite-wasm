@@ -33,7 +33,8 @@ E.speed(330); key(59); run(12000); E.key(72); run(600);
 let pics = 0, was = '';
 for (let t = 0; t < 3000; t += 5) {
   E.run(5000); E.audioClear();
-  const now = Buffer.from(E.memory.buffer, E.screen(), 256000).toString('latin1'); if (now !== was) pics++; was = now;
+  let now = ''; // the flight window only: the gauges are drawn straight to the screen
+  for (let y = 14; y < 136; y++) now += Buffer.from(E.memory.buffer, E.screen() + (y * 320 + 33) * 4, 254 * 4).toString('latin1'); if (now !== was) pics++; was = now;
 }
 E.key(200); E.speed(700); run(300);
 if (pics > 36) { console.error('Torn screens: pictures in 3 s', pics); process.exit(1); }
