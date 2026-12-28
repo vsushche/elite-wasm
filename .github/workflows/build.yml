@@ -1,4 +1,4 @@
-name: Сборка
+name: Сборка и публикация
 
 on:
   push:
@@ -7,18 +7,23 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
+  pages: write
+  id-token: write
 
 concurrency:
-  group: build
+  group: pages
   cancel-in-progress: true
 
 jobs:
-  build:
+  deploy:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - name: Компилятор
         run: |
           sudo apt-get update -q
@@ -28,11 +33,10 @@ jobs:
         run: sh build.sh
       - name: Тест
         run: node test/smoke.js
-      - name: Сохранить сборку
-        run: |
-          git add index.html
-          if git diff --cached --quiet; then echo 'Сборка не изменилась'; exit 0; fi
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git commit -m 'Rebuild index.html'
-          git push
+      - name: Файлы сайта
+        run: mkdir site && cp index.html site/
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+      - id: pages
+        uses: actions/deploy-pages@v5

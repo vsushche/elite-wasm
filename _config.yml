@@ -1,3 +1,0 @@
-# GitHub Pages: на сайт попадает только index.html (игра внутри него)
-title: Elite 1987 в браузере
-exclude: [elite.bin, README.md, src, test, build.sh]

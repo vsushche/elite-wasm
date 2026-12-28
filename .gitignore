@@ -7,3 +7,5 @@ game.h
 *.EXE
 *.cdr
 *.CDR
+# Сборка: build.sh создаёт, в репозиторий не кладётся
+index.html
