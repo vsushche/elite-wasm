@@ -1,9 +1,9 @@
-name: Сборка и публикация
+name: build-publish
 
 on:
   push:
     branches: [main]
-    paths: ['src/**', 'test/**', 'build.sh', 'elite.bin', '.github/workflows/build.yml']
+    paths: ['src/**', 'test/**', 'build.sh', 'elite.bin', '.github/workflows/build-publish.yml']
   workflow_dispatch:
 
 permissions:

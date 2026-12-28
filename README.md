@@ -1,60 +1,66 @@
-# Elite 1987 в браузере
+# Elite 1987 in the browser
 
-Небольшой эмулятор IBM PC на C, скомпилированный в WebAssembly. Он запускает DOS-версию Elite 1987 года прямо на веб-странице.
+A small IBM PC emulator written in C and compiled to WebAssembly. It runs the 1987 DOS version of Elite right in a web page. The page interface is in Russian.
 
-**Сайт:** https://vsushche.github.io/elite-wasm/. Это одна страница, эмулятор и игра уже внутри.
+**Play:** https://vsushche.github.io/elite-wasm/. It is a single page with the emulator and the game already inside.
 
-Права на Elite принадлежат её авторам и издателям.
+The rights to Elite belong to its authors and publishers.
 
-`elite.bin` это память игры сразу после распаковки EXEPACK, 98 592 байта, с адресами для загрузки в `0810:0000`. Заголовка нет, выполнение начинается с первого байта, стек `1BFA:03F8`. Версия игры: `Release:V2 (TF) 8-12-87`.
+## Running
 
-Файлы `.img` и `ELITE.EXE` не поддерживаются. Конвертер из них есть в истории: коммит `adfb469`, `tools/unpack.js`.
+Open the site, or save the page as `index.html` and open that file in a browser. It is self-contained and needs no server.
 
-## Запуск
+## The game image
 
-Откройте сайт или сохраните его страницу как `index.html` и откройте в браузере. Это один файл, эмулятор и игра уже внутри, сервер не нужен.
+`elite.bin` is the game's memory right after EXEPACK unpacking: 98,592 bytes, addressed to load at `0810:0000`. It has no header, execution starts at the first byte, and the stack is at `1BFA:03F8`. Game version: `Release:V2 (TF) 8-12-87`.
 
-## Что эмулируется
+`.img` files and `ELITE.EXE` are not supported. A converter for them is in the history: commit `adfb469`, `tools/unpack.js`.
 
-Только то, чем пользуется сама игра:
+## What is emulated
 
-- команды 8086, которые встречаются в её коде, без флагов PF, AF и TF
-- CGA: текст 40x25 и графика 320x200, отрисовка по строкам
-- таймер, динамик, клавиатура, мышь, джойстик (через геймпад)
-- нужные функции BIOS и DOS; файлы сохранений хранятся в IndexedDB
+Only what the game itself uses:
 
-Другие программы, скорее всего, не заработают.
+- the 8086 instructions that occur in its code, without the PF, AF and TF flags
+- CGA: 40x25 text and 320x200 graphics, rendered line by line
+- timer, speaker, keyboard, mouse, joystick (through a gamepad)
+- the required BIOS and DOS functions; save files are stored in IndexedDB
 
-## Управление
+Other programs will most likely not work.
 
-| Клавиши | Действие |
+## Controls
+
+| Keys | Action |
 |---|---|
-| Стрелки или Q, A, O, P | Наклон и крен |
-| Пробел | Огонь |
-| `,` и `.` | Медленнее, быстрее |
-| T, M, U | Взвести, пустить, снять ракету |
-| H, J, C | Гиперпрыжок, быстрый ход, автостыковка |
-| F1–F4 | Взлёт и торговля на станции, виды в полёте |
-| F5–F10 | Карты, система, цены, командир, трюм |
-| Esc или Ё (`` ` ``) | Меню диска на станции, пауза в полёте |
+| Arrows or Q, A, O, P | Pitch and roll |
+| Space | Fire |
+| `,` and `.` | Slower, faster |
+| T, M, U | Arm, launch, disarm a missile |
+| H, J, C | Hyperspace jump, in-system jump, auto-docking |
+| F1–F4 | Launch and trading when docked, views in flight |
+| F5–F10 | Charts, system data, prices, commander status, cargo |
+| Esc or backquote (`` ` ``) | Disc menu when docked, pause in flight |
 
-Сохранение: на станции Esc, S, имя, Enter. Загрузка: Esc, L, имя, Enter.
+To save while docked: Esc, S, name, Enter. To load: Esc, L, name, Enter.
 
-## Сборка и проверка
+## Build and publish
 
-Нужны clang, wasm-ld и python3:
+The site is built by GitHub Actions with the [`build-publish`](.github/workflows/build-publish.yml) workflow. It compiles the page, runs the smoke test and deploys the result to GitHub Pages. `index.html` is not stored in the repository.
+
+The workflow runs on a push to `main` that changes `src/`, `test/`, `build.sh`, `elite.bin` or the workflow itself. It can also be started by hand from the Actions tab.
+
+To build locally you need clang, wasm-ld and python3:
 
 ```sh
-./build.sh            # index.html
-node test/smoke.js    # проверка
+./build.sh            # creates index.html
+node test/smoke.js    # tests it
 ```
 
-После изменений в `main` GitHub Actions собирает страницу, проверяет её и публикует на Pages. В репозитории `index.html` не хранится.
+## Layout
 
-## Устройство
-
-- `src/pc.c`: эмулятор
-- `src/font.h`: шрифт 8x8 из SeaBIOS
-- `src/index.html`: страница: экран, кнопки, звук, сохранения
-- `elite.bin`: распакованная игра
-- `.github/workflows/build.yml`: сборка, проверка и публикация сайта
+- `src/pc.c`: the emulator
+- `src/font.h`: the 8x8 font from SeaBIOS
+- `src/index.html`: the page template: screen, buttons, sound, saves
+- `elite.bin`: the unpacked game
+- `build.sh`: builds `index.html` from the files above
+- `test/smoke.js`: runs the game headless and presses random keys
+- `.github/workflows/build-publish.yml`: build, test and publish
