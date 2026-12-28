@@ -8,7 +8,9 @@ The rights to Elite belong to its authors and publishers.
 
 ## Running
 
-Open the site, or save the page as `index.html` and open that file in a browser. It is self-contained and needs no server.
+Open the site, or save the page as `index.html` and open that file in a browser. It is a single file and needs no server. The only external resource is two fonts from Google Fonts; offline, the page uses fallback fonts.
+
+The page also has on-screen keys, a CPU speed selector, a sound toggle, mouse capture and fullscreen. Save files can be downloaded as a backup and restored from it.
 
 ## The game image
 
@@ -36,9 +38,14 @@ Other programs will most likely not work.
 | `,` and `.` | Slower, faster |
 | T, M, U | Arm, launch, disarm a missile |
 | H, J, C | Hyperspace jump, in-system jump, auto-docking |
+| I, E, L | Identify target, ECM, anti-ECM |
+| B | Energy bomb; also buy at a station |
+| G | Galactic hyperspace |
 | F1–F4 | Launch and trading when docked, views in flight |
 | F5–F10 | Charts, system data, prices, commander status, cargo |
 | Esc or backquote (`` ` ``) | Disc menu when docked, pause in flight |
+
+For mouse or joystick control, press Esc at a station, choose M (mouse) or J (joystick), and answer I to "IBM or Amstrad". For the mouse, also turn on mouse capture on the page and click the screen.
 
 To save while docked: Esc, S, name, Enter. To load: Esc, L, name, Enter.
 
@@ -48,7 +55,7 @@ The site is built by GitHub Actions with the [`build-publish`](.github/workflows
 
 The workflow runs on a push to `main` that changes `src/`, `test/`, `build.sh`, `elite.bin` or the workflow itself. It can also be started by hand from the Actions tab.
 
-To build locally you need clang, wasm-ld and python3:
+To build locally you need clang, wasm-ld and python3, plus Node.js for the test:
 
 ```sh
 ./build.sh            # creates index.html
@@ -62,5 +69,5 @@ node test/smoke.js    # tests it
 - `src/index.html`: the page template: screen, buttons, sound, saves
 - `elite.bin`: the unpacked game
 - `build.sh`: builds `index.html` from the files above
-- `test/smoke.js`: runs the game headless and presses random keys
+- `test/smoke.js`: runs the game headless, checks that a saved file appears in the disc catalogue, then presses random keys
 - `.github/workflows/build-publish.yml`: build, test and publish
