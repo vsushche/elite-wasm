@@ -46,6 +46,16 @@ E.key(200); E.speed(700); run(300);
   if (seen.join() !== '0,1,3,6,10,12,9,6,3,0') { console.error('Pitch rates', seen.join()); process.exit(1); }
 }
 if (pics > 36) { console.error('Torn screens: pictures in 3 s', pics); process.exit(1); }
+// effects: with a triangle wave the beeps the CPU makes must turn into slopes, without a single step
+E.tune(4); run(100);
+let last = NaN, step = 0, low = 1, high = 0;
+E.key(20);
+for (let t = 0; t < 2000; t += 10) {
+  if (t === 120) E.key(148); if (t === 600) E.key(57); if (t === 1500) E.key(185);
+  E.run(10000); for (const v of new Float32Array(E.memory.buffer, E.audio(), E.audioLen())) { step = Math.max(step, Math.abs(v - last) || 0); low = Math.min(low, v); high = Math.max(high, v); last = v; } E.audioClear();
+}
+E.tune(0);
+if (!(step < 0.1 && low < -0.3 && high > 1.3)) { console.error('Effects: step', step, 'range', low, high); process.exit(1); }
 // charts: the cross must obey a short press on the fastest CPU too
 E.boot(); E.speed(4500); run(5000); key(57); run(2000); key(57); run(2000); key(64); run(2000);
 const cross = () => { const p = new Uint32Array(E.memory.buffer, E.screen(), 64000); let n = 0, x = 0; for (let i = 320 * 43; i < 64000; i++) if (p[i] === 0xFF55FF55 && i % 320 > 33 && i % 320 < 300) n++, x += i % 320; return x / n; };
