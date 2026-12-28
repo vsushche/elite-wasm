@@ -16,7 +16,7 @@ The page also has on-screen keys, a CPU speed selector, a sound toggle, mouse ca
 
 `elite.bin` is the game's memory right after EXEPACK unpacking: 98,592 bytes, addressed to load at `0810:0000`. It has no header, execution starts at the first byte, and the stack is at `1BFA:03F8`. Game version: `Release:V2 (TF) 8-12-87`.
 
-`.img` files and `ELITE.EXE` are not supported. A converter for them is in the history: commit `adfb469`, `tools/unpack.js`.
+`.img` files and `ELITE.EXE` are not supported. A converter for them is in the history: commit `adfb469`, `tools/unpack.js` (command line) with the unpacking code in `docs/unpack.js`.
 
 ## What is emulated
 
@@ -40,10 +40,13 @@ Other programs will most likely not work.
 | H, J, C | Hyperspace jump, in-system jump, auto-docking |
 | I, E, L | Identify target, ECM, anti-ECM |
 | B | Energy bomb; also buy at a station |
+| S | Sell at a station |
 | G | Galactic hyperspace |
 | F1–F4 | Launch and trading when docked, views in flight |
 | F5–F10 | Charts, system data, prices, commander status, cargo |
 | Esc or backquote (`` ` ``) | Disc menu when docked, pause in flight |
+
+During a pause in flight the keys change their meaning: Space resumes, **A ends the game**, S toggles sound, D changes steering damping, Y flips the vertical axis and F1–F10 set the frame rate.
 
 For mouse or joystick control, press Esc at a station, choose M (mouse) or J (joystick), and answer I to "IBM or Amstrad". For the mouse, also turn on mouse capture on the page and click the screen.
 
