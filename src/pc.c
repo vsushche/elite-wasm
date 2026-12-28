@@ -63,9 +63,25 @@ static void drawLine(u32 y) {
     for (int i = 0; i < 40; i++, v += 2) for (int k = 7; k >= 0; k--) *o++ = PAL[FONT[v[0] * 8 + (y & 7)] >> k & 1 ? v[1] & 15 : v[1] >> 4];
   }
 }
+// Timer channel 2 plays the tune. Besides the real square wave it can be drawn as a softer wave or a pure sine.
+// The phase runs on through note changes and the volume ramps over 4 ms, so there are no clicks.
+static u8 wave; static float ph, env, inc2;                  // 0 square, 1 soft, 2 sine
+static float sine(float x) {                                 // x in turns
+  x -= (int)x; x = x < .5f ? x * 2 : x * 2 - 2; float a = x < 0 ? -x : x, y = 4 * x * (1 - a);
+  return y + .225f * (y * (y < 0 ? -y : y) - y);
+}
+static float smooth(int on) {
+  float d = 250.f / aRate; if (on) inc2 = 1193182.f / t2rel / aRate;
+  env += on ? d : -d; if (env > 1) env = 1; if (env < 0) env = 0;
+  if ((ph += inc2) >= 1) ph -= 1;
+  float v = sine(ph) * (wave == 2 ? 1.6f : 1.3f); if (wave == 1) v += .3f * sine(ph * 3) + .1f * sine(ph * 5);
+  return .5f + .5f * env * v;
+}
 static float spk() {
   if (!(p61 & 2)) return 0; if (!(p61 & 1)) return 1;
-  if (t2rel < 60) return .5f;
+  int on = t2rel >= 60;                                      // below that the tone is ultrasonic: a rest
+  if (wave) return smooth(on);
+  if (!on) return .5f;
   float v = 0; for (int i = 0; i < 4; i++) v += ((clk + i * 6 - t2start) % t2rel) < t2rel / 2 ? .25f : 0; return v;
 }
 static void recalc() { u64 n = nextLine; if (nextT0 < n) n = nextT0; if (nextAu < n) n = nextAu; if (kh != kt && kNext < n) n = kNext; nextEv = n; }
@@ -284,6 +300,7 @@ X u32 audioLen() { return abn; }
 X void audioClear() { abn = 0; }
 X void audioRate(u32 hz) { aRate = hz; }
 X void speed(u32 kips) { ipt = (u32)(1193182ull * 65536 / (kips * 1000ull)); }   // thousands of instructions per second
+X void tune(u32 w) { wave = w; }
 X u32 state() { return exited; }
 X u32 unknown() { return lastUnknown; }
 X void key(u32 sc) { u8 n = (kh + 1) & 63; if (n != kt) { kq[kh] = sc; kh = n; if (nextEv > clk) nextEv = clk; } }
