@@ -42,7 +42,7 @@ static u8 p61;
 static u8 kq[64], kh, kt, port60; static u64 kNext;
 // CGA: 40x25 text or 320x200 graphics
 static u8 gfx, r3d9;
-static u32 fb[320 * 200];
+static u32 fb[2][320 * 200]; static u8 back;                 // the beam draws one screen while the page shows the other
 static const u32 PAL[16] = { 0xFF000000, 0xFFAA0000, 0xFF00AA00, 0xFFAAAA00, 0xFF0000AA, 0xFFAA00AA, 0xFF0055AA, 0xFFAAAAAA,
   0xFF555555, 0xFFFF5555, 0xFF55FF55, 0xFFFFFF55, 0xFF5555FF, 0xFFFF55FF, 0xFF55FFFF, 0xFFFFFFFF };
 // sound
@@ -53,7 +53,7 @@ static s32 mdx, mdy; static u8 mbtn;
 static u8 joyOn, joyB; static u32 joyX = 600, joyY = 600; static u64 joyT;
 
 static void drawLine(u32 y) {
-  u32 *o = fb + y * 320;
+  u32 *o = fb[back] + y * 320;
   if (gfx) {
     u8 *v = M + 0xB8000 + (y & 1) * 0x2000 + (y >> 1) * 80; int c = (r3d9 >> 5 & 1) + (r3d9 & 16 ? 8 : 0);
     u32 p[4] = { PAL[r3d9 & 15], PAL[2 + c], PAL[4 + c], PAL[6 + c] };
@@ -89,7 +89,7 @@ static float spk() {
 }
 static void recalc() { u64 n = nextLine; if (nextT0 < n) n = nextT0; if (nextAu < n) n = nextAu; if (kh != kt && kNext < n) n = kNext; nextEv = n; }
 static void events() {
-  while (clk >= nextLine) { if (line < 200) drawLine(line); nextLine += 76; if (++line == 262) line = 0; }
+  while (clk >= nextLine) { if (line < 200) drawLine(line); else if (line == 200) back ^= 1; nextLine += 76; if (++line == 262) line = 0; }
   if (clk >= nextT0) { irr |= 1; nextT0 += t0rel; if (nextT0 < clk) nextT0 = clk + t0rel; }
   while (clk >= nextAu) { if (abn < ABUF) ab[abn++] = spk(); aFrac += 1193182; nextAu += aFrac / aRate; aFrac %= aRate; }
   if (kh != kt && clk >= kNext && !(isr & 2) && !(irr & 2)) { port60 = kq[kt]; kt = (kt + 1) & 63; irr |= 2; kNext = clk + 2400; }
@@ -297,7 +297,7 @@ static u32 step() {                                          // returns the inst
 }
 
 // ---------- interface with the page ----------
-X u32 *screen() { return fb; }
+X u32 *screen() { return fb[back ^ 1]; }                     // always a finished screen
 X float *audio() { return ab; }
 X u32 audioLen() { return abn; }
 X void audioClear() { abn = 0; }
