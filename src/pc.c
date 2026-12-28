@@ -316,6 +316,7 @@ X void audioClear() { abn = 0; }
 X void audioRate(u32 hz) { aRate = hz; }
 X void speed(u32 kips) { ipt = (u32)(1193182ull * 65536 / (kips * 1000ull)); }   // thousands of instructions per second
 X void tune(u32 w) { wave = w; }
+X u32 playing() { return M[0x8100 + 0x8F40 + 0xA355] != 1; }  // the tune marks the title screen
 X u32 state() { return exited; }
 X u32 unknown() { return lastUnknown; }
 X void key(u32 sc) { u8 n = (kh + 1) & 63; if (n != kt) { kq[kh] = sc; kh = n; if (nextEv > clk) nextEv = clk; } }

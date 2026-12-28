@@ -50,7 +50,14 @@ h1{font:400 clamp(12px,2vw,17px)/1.3 "Press Start 2P",monospace;margin:0}
 <button id="reset">Restart</button>
 </div>
 
+<section id="back"><h2>Go back</h2><p id="backmsg">Every minute of play the whole machine is photographed. The last five stay here: crashed or shot down, click one and play on from it.</p><div class="shots" id="shots"></div></section>
 <style>
+#back{margin:0 0 34px}#back p{margin:0 0 12px;max-width:80ch}
+.shots{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;max-width:1000px}
+.shots>*{aspect-ratio:8/5.9;border-radius:6px}.shots div{border:2px dashed #7d3a3d}
+.shots button{padding:5px 5px 3px;display:flex;flex-direction:column;gap:2px;align-items:stretch;font-size:14px;text-align:center}
+.shots img{width:100%;flex:1;min-height:0;object-fit:cover;border-radius:3px;background:#000}
+@media(max-width:600px){.shots{grid-template-columns:repeat(3,minmax(0,1fr))}.shots button{font-size:13px}}
 .pads{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:26px 32px}
 .keys{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:8px}
 .k{display:flex;align-items:center;gap:9px;text-align:left;padding:6px 10px;font-weight:400;user-select:none;-webkit-user-select:none;touch-action:none;line-height:1.15}
@@ -97,7 +104,7 @@ let E=null,on=false,paused=false,raf=0,last=0,fver=0,saves={};
 const U=()=>new Uint8Array(E.memory.buffer);
 const ctx=$('scr').getContext('2d'),img=ctx.createImageData(320,200);
 const down=new Set();
-const press=(c,d)=>{const s=SC[c];if(!s||!on)return;if(d){if(paused||down.has(s))return;down.add(s);E.key(s)}else if(down.delete(s))E.key(s|128)};
+const press=(c,d)=>{const s=SC[c];if(!s||!on)return;if(d){if(hold)pause();if(paused||down.has(s))return;touched=true;down.add(s);E.key(s)}else if(down.delete(s))E.key(s|128)};
 const release=()=>{for(const s of down)E.key(s|128);down.clear();document.querySelectorAll('.k.on').forEach(b=>b.classList.remove('on'))};
 const loadCore=async()=>{if(E)return;const b=Uint8Array.from(atob(window.PC_WASM),c=>c.charCodeAt(0));E=(await WebAssembly.instantiate(b)).instance.exports};
 function putFiles(){for(let i=0;i<E.fileCount();i++)if(E.fileName(i))E.fileDel(i);
@@ -112,19 +119,34 @@ function audioOn(){if(!ac)try{ac=new AudioContext();const h=ac.createBiquadFilte
 function sound(){const n=E.audioLen();if(ac&&ac.state==='running'&&n&&$('snd').checked){const b=ac.createBuffer(1,n,ac.sampleRate);b.copyToChannel(new Float32Array(E.memory.buffer,E.audio(),n),0);const t=ac.currentTime;const r=ac.sampleRate;if(at<(t+.005)*r||at>(t+.25)*r)at=Math.round((t+.05)*r);const s=ac.createBufferSource();s.buffer=b;s.connect(node);s.start(at/r);at+=n}E.audioClear()}
 // ---------- loop ----------
 function pads(){let g=null;try{g=[...navigator.getGamepads()].find(p=>p&&p.connected)}catch{}if(!g){E.joy(0,600,600,0);return}const ax=v=>Math.round(600+(Math.abs(v)<.12?0:v)*560);E.joy(1,ax(g.axes[0]||0),ax(g.axes[1]||0),(g.buttons[0]?.pressed?1:0)|(g.buttons[1]?.pressed?2:0))}
-function frame(t){if(!on||paused)return;const dt=Math.max(0,Math.min(50,t-last));last=t;pads();E.run(Math.round(dt*1000));sound();
- img.data.set(new Uint8Array(E.memory.buffer,E.screen(),256000));ctx.putImageData(img,0,0);
+function paint(){img.data.set(new Uint8Array(E.memory.buffer,E.screen(),256000));ctx.putImageData(img,0,0)}
+function frame(t){if(!on||paused)return;const dt=Math.max(0,Math.min(50,t-last));last=t;pads();E.run(Math.round(dt*1000));sound();played=E.playing()?played+dt:0;if(played>=MINUTE&&touched)snap();
+ paint();
  if(E.filesVer()!==fver)pullFiles();
  if(E.state()){off('Game over','You have exited to DOS. You can start again.');return}raf=requestAnimationFrame(frame)}
 function led(s,b){$('stat').textContent=s;$('led').classList.toggle('run',b);$('led').classList.toggle('hold',on&&paused);$('led').title=$('led').ariaLabel=s==='Off'?'Start':paused?'Resume':'Pause'}
+let ht=0;const hint=(t,stay)=>{clearTimeout(ht);$('hint').textContent=t;$('hint').hidden=!t;if(t&&!stay)ht=setTimeout(()=>{$('hint').hidden=true},6000)};
 const go=()=>{cancelAnimationFrame(raf);last=performance.now();raf=requestAnimationFrame(frame)};
 // The lamp is a button: it stops the whole machine, with its clock and sound, and lets it run on from the same point
-function pause(){if(!on)return start();if(!paused)release();paused=!paused;led(paused?'Paused':'Running',!paused);if(!paused){audioOn();go()}$('scr').focus({preventScroll:true})}
-function off(t,m){on=paused=false;down.clear();led('Off',false);$('ttl').textContent=t;$('msg').textContent=m;$('err').hidden=true;$('cover').hidden=false}
+function pause(){if(!on)return start();if(!paused)release();paused=!paused;hold=false;hint('');led(paused?'Paused':'Running',!paused);if(!paused){audioOn();go()}$('scr').focus({preventScroll:true})}
+function off(t,m){on=paused=hold=false;down.clear();led('Off',false);$('ttl').textContent=t;$('msg').textContent=m;$('err').hidden=true;$('cover').hidden=false}
+// ---------- snapshots ----------
+// The whole PC (memory, CPU, timer, screen) lives in the WASM memory, so a copy of it is a complete snapshot.
+// One is taken per minute of play, not on the title screen and not when no key was pressed since the last one. Save files are left alone.
+const MINUTE=60000;let shots=[],played=0,touched=false,hold=false;
+let VER=window.PC_WASM.length;for(let i=0;i<window.PC_WASM.length;i++)VER=(VER*31+window.PC_WASM.charCodeAt(i))|0; // a snapshot fits only the build that made it
+const pipe=async(b,s)=>new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(s)).arrayBuffer());
+async function snap(){played=0;touched=false;const m=U().slice(),s={t:Date.now(),img:$('scr').toDataURL(),keys:[...down],size:m.length};
+ try{s.z=await pipe(m,new CompressionStream('gzip'))}catch{s.z=m}shots.unshift(s);shots.length=Math.min(5,shots.length);put('shots',{v:VER,list:shots});listShots()}
+async function goBack(s){try{await loadCore();const m=s.z.length===s.size?s.z:await pipe(s.z,new DecompressionStream('gzip'));if(m.length!==U().length)throw 0;cancelAnimationFrame(raf);U().set(m)}catch{return hint('This snapshot cannot be opened')}
+ audioOn();E.audioRate(ac?ac.sampleRate:48000);E.audioClear();E.speed(+$('speed').value);E.tune(+$('tune').value);E.mouseBtn(0);putFiles();release();for(const k of s.keys)E.key(k|128);
+ on=paused=hold=true;played=0;touched=false;$('cover').hidden=true;paint();led('Paused',false);hint('Press any key to play on',true);$('scr').focus({preventScroll:true});$('wrap').scrollIntoView({block:'nearest'})}
+function listShots(){const b=$('shots');b.textContent='';for(let i=0;i<5;i++){const s=shots[i];if(!s){b.append(document.createElement('div'));continue}
+ const k=document.createElement('button'),p=new Image(),t=document.createElement('span');p.src=s.img;p.alt='';t.textContent=new Date(s.t).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});k.title='Go back to this moment';k.append(p,t);k.onclick=()=>goBack(s);b.append(k)}}
 async function start(){try{await loadCore()}catch(e){return fail('The browser could not run WebAssembly: '+e.message)}
  audioOn();E.audioRate(ac?ac.sampleRate:48000);
  E.boot();
- E.speed(+$('speed').value);E.tune(+$('tune').value);putFiles();$('cover').hidden=true;on=true;paused=false;led('Running',true);$('scr').focus({preventScroll:true});go()}
+ E.speed(+$('speed').value);E.tune(+$('tune').value);putFiles();$('cover').hidden=true;on=true;paused=hold=touched=false;played=0;hint('');led('Running',true);$('scr').focus({preventScroll:true});go()}
 function fail(m){$('err').textContent=m;$('err').hidden=false;$('cover').hidden=false;}
 // ---------- events ----------
 $('pick').onclick=start;
@@ -135,7 +157,6 @@ $('tune').onchange=e=>{if(E)E.tune(+e.target.value);try{localStorage.eliteTune=e
 try{if(localStorage.eliteTune)$('tune').value=localStorage.eliteTune}catch{}if(!$('tune').value)$('tune').value='0';
 $('snd').onchange=()=>$('scr').focus({preventScroll:true});
 // Esc in fullscreen: pass it to the game where the browser allows (hold to exit), otherwise the backquote key (`) opens the game menu
-let ht=0;const hint=t=>{clearTimeout(ht);$('hint').textContent=t;$('hint').hidden=!t;if(t)ht=setTimeout(()=>{$('hint').hidden=true},6000)};
 $('full').onclick=async()=>{const w=$('wrap');if(document.fullscreenElement)return document.exitFullscreen();
  try{await w.requestFullscreen()}catch{$('full').textContent='Fullscreen unavailable';return}$('scr').focus();
  let own=false;try{if(navigator.keyboard?.lock){await navigator.keyboard.lock(['Escape']);own=true}}catch{}
@@ -146,7 +167,7 @@ addEventListener('keydown',e=>{if(!on||!SC[e.code]||e.metaKey||(e.ctrlKey&&e.cod
 addEventListener('keyup',e=>{if(on&&SC[e.code]){if(!field(e.target))e.preventDefault();press(e.code,false)}});
 addEventListener('blur',()=>{if(on)release()});document.addEventListener('visibilitychange',()=>{last=performance.now();if(on)release()});
 document.querySelectorAll('.k').forEach(b=>{const c=b.dataset.c;b.addEventListener('pointerdown',e=>{e.preventDefault();try{b.setPointerCapture(e.pointerId)}catch{}b.classList.add('on');audioOn();press(c,true)});for(const n of['pointerup','pointercancel','lostpointercapture'])b.addEventListener(n,()=>{b.classList.remove('on');setTimeout(()=>press(c,false),60)});b.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&b.matches(':focus-visible')&&!e.repeat){press(c,true);setTimeout(()=>press(c,false),120)}});b.oncontextmenu=e=>e.preventDefault()});
-$('scr').addEventListener('pointerdown',()=>{$('scr').focus({preventScroll:true});audioOn();if($('mou').checked&&!document.pointerLockElement){try{$('scr').requestPointerLock()?.catch?.(()=>{})}catch{}}});
+$('scr').addEventListener('pointerdown',()=>{if(hold)pause();$('scr').focus({preventScroll:true});audioOn();if($('mou').checked&&!document.pointerLockElement){try{$('scr').requestPointerLock()?.catch?.(()=>{})}catch{}}});
 let mb=0;const locked=()=>on&&document.pointerLockElement===$('scr');
 addEventListener('mousemove',e=>{if(locked())E.mouseMove(e.movementX*2,e.movementY*2)});
 for(const n of['mousedown','mouseup'])addEventListener(n,e=>{if(!locked())return;const b=e.button===2?2:1;mb=n==='mousedown'?mb|b:mb&~b;E.mouseBtn(mb)});
@@ -155,7 +176,8 @@ $('scr').oncontextmenu=e=>e.preventDefault();
 function save(name,data){const a=document.createElement('a'),u=URL.createObjectURL(new Blob([data],{type:'application/json'}));a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),5000)}
 $('exp').onclick=()=>{const o={};for(const n in saves)o[n]=btoa(String.fromCharCode(...saves[n]));save('elite-saves.json',JSON.stringify(o));$('smsg').textContent='Backup ready.'};
 $('imp').onclick=()=>$('impf').click();$('impf').onchange=async e=>{try{const o=JSON.parse(await e.target.files[0].text());let n=0;for(const k in o)if(/^[^\\/]{1,8}\.[A-Z0-9]{1,3}$/i.test(k)){saves[k.toUpperCase()]=Uint8Array.from(atob(o[k]),c=>c.charCodeAt(0));n++}put('files',saves);if(E)putFiles();listSaves();$('smsg').textContent='Files restored: '+n}catch{$('smsg').textContent='This is not a save backup.'}e.target.value=''};
-open.then(async()=>{const old=await get('files')||{};saves={...old,...saves};listSaves()});
+open.then(async()=>{const old=await get('files')||{};saves={...old,...saves};listSaves();const q=await get('shots');if(q&&q.v===VER&&!shots.length)shots=q.list;listShots()});
+listShots();
 listSaves();
 }</script>
 </body></html>
