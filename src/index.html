@@ -23,7 +23,10 @@ main{max-width:1240px;margin:0 auto;padding:16px}
 canvas{display:block;width:100%;height:100%;image-rendering:pixelated;touch-action:none}
 .brand{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 4px 12px;color:var(--dark)}
 h1{font:400 clamp(12px,2vw,17px)/1.3 "Press Start 2P",monospace;margin:0}
-.led{background:#c6b993;border-bottom-color:#8f815f;display:flex;align-items:center;gap:8px;font-size:14px;min-width:112px}.led i{width:12px;height:12px;border-radius:50%;background:#6b2320}.led.run i{background:#2fbf49}.led.hold i{background:#ffb300}
+.led{display:flex;align-items:center;gap:4px;font-size:14px}.led span{min-width:52px}
+#led,#led:active{width:44px;height:44px;padding:0;border:0;background:none;translate:none;display:grid;place-items:center}
+#led i{width:20px;height:20px;border-radius:50%;background:#6b2320;border:2px solid #8f815f;box-shadow:inset 0 2px 3px #fff6,0 1px 0 #fff8}
+#led:hover i{border-color:var(--dark)}#led:active i{scale:.88}#led.run i{background:#2fbf49}#led.hold i{background:#ffb300}
 #cover{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:14px;text-align:center;padding:16px;background:#000;color:#fff}
 #cover p{margin:0;max-width:44ch}
 #cover strong{font:400 clamp(13px,2.4vw,20px)/1.5 "Press Start 2P",monospace;color:var(--yel)}
@@ -37,7 +40,7 @@ h1{font:400 clamp(12px,2vw,17px)/1.3 "Press Start 2P",monospace;margin:0}
 <div class="mon"><div id="wrap"><div class="tube"><canvas id="scr" width="320" height="200" tabindex="0" aria-label="Game screen"></canvas>
 <div id="cover"><strong id="ttl">Elite, 1987</strong><p id="msg">The game is ready. Press “Start”.</p><p id="err" hidden></p>
 <button id="pick">Start</button></div><div id="hint" role="status" hidden></div></div></div>
-<div class="brand"><h1>Elite 1987</h1><button class="led" id="led" title="Start"><i></i><span id="stat">Off</span></button></div></div>
+<div class="brand"><h1>Elite 1987</h1><span class="led"><button id="led" title="Start" aria-label="Start"><i></i></button><span id="stat">Off</span></span></div></div>
 <div class="bar">
 <button id="full">Fullscreen</button>
 <select id="speed" aria-label="CPU speed"><option value="330">XT, 4.77 MHz</option><option value="700" selected>Turbo XT, 8 MHz</option><option value="1800">AT 286</option><option value="4500">Fast 386</option></select>
@@ -113,7 +116,7 @@ function frame(t){if(!on||paused)return;const dt=Math.max(0,Math.min(50,t-last))
  img.data.set(new Uint8Array(E.memory.buffer,E.screen(),256000));ctx.putImageData(img,0,0);
  if(E.filesVer()!==fver)pullFiles();
  if(E.state()){off('Game over','You have exited to DOS. You can start again.');return}raf=requestAnimationFrame(frame)}
-function led(s,b){$('stat').textContent=s;$('led').classList.toggle('run',b);$('led').classList.toggle('hold',on&&paused);$('led').title=s==='Off'?'Start':paused?'Resume':'Pause'}
+function led(s,b){$('stat').textContent=s;$('led').classList.toggle('run',b);$('led').classList.toggle('hold',on&&paused);$('led').title=$('led').ariaLabel=s==='Off'?'Start':paused?'Resume':'Pause'}
 const go=()=>{cancelAnimationFrame(raf);last=performance.now();raf=requestAnimationFrame(frame)};
 // The lamp is a button: it stops the whole machine, with its clock and sound, and lets it run on from the same point
 function pause(){if(!on)return start();if(!paused)release();paused=!paused;led(paused?'Paused':'Running',!paused);if(!paused){audioOn();go()}$('scr').focus({preventScroll:true})}
