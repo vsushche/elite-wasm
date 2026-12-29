@@ -79,30 +79,15 @@ static float smooth(int on) {
   env += on ? d : -d; if (env > 1) env = 1; if (env < 0) env = 0;
   if ((ph += inc2) >= 1) ph -= 1;
   float v = wave == 3 ? saw(ph, inc2) * 1.6f : wave == 4 ? (ph < .5f ? 4 * ph - 1 : 3 - 4 * ph) * 1.8f : sine(ph) * (wave == 2 ? 1.6f : 1.3f); if (wave == 1) v += .3f * sine(ph * 3) + .1f * sine(ph * 5);
-  return env * v;
-}
-// Shots, blasts and beeps do not use the timer: the CPU flips the speaker itself, after a whole number of milliseconds.
-// Each stretch between two flips becomes half a period of the chosen wave. Its length has to be known in advance, so this sound is 16 ms late.
-#define LAG 19100
-static u32 flip[64]; static u8 flipUp[64], f0, f1;           // moments of the flips; f0 is the stretch being drawn, f1 the free slot
-static void flipped(int up) { flip[f1] = clk; flipUp[f1] = up; f1 = (f1 + 1) & 63; if (f1 == f0) f0 = (f0 + 1) & 63; }
-static float effect() {
-  u32 t = (u32)clk - LAG; u8 n;
-  while (n = (f0 + 1) & 63, f0 != f1 && n != f1 && (s32)(t - flip[n]) >= 0) f0 = n;
-  if (f0 == f1 || n == f1 || (s32)(t - flip[f0]) < 0) return 0;
-  u32 len = flip[n] - flip[f0]; if (len > LAG) return 0;     // a pause
-  float x = (float)(t - flip[f0]) / len, v; int up = flipUp[f0];
-  if (wave == 3) return (up ? x : x - 1) * 1.6f;
-  v = wave == 4 ? (x < .5f ? 2 * x : 2 - 2 * x) * 1.8f : sine(x / 2) * (wave == 2 ? 1.6f : 1.3f); if (wave == 1) v += .3f * sine(x * 1.5f) + .1f * sine(x * 2.5f);
-  return up ? v : -v;
+  return .5f + .5f * env * v;
 }
 // A real beam can overtake the copying: on a slow XT it does so in every frame and the picture tears.
 // So the screen is drawn in one go, and not while the game is still copying (rows follow each other within 1/3 ms).
 static void show() { due = 0; for (int y = 0; y < 200; y++) drawLine(y); back ^= 1; }
 static float spk() {
-  int on = t2rel >= 60;                                      // below that the tone is ultrasonic: a rest
-  if (wave) return .5f + .5f * (smooth(on && (p61 & 3) == 3) + effect());
   if (!(p61 & 2)) return 0; if (!(p61 & 1)) return 1;
+  int on = t2rel >= 60;                                      // below that the tone is ultrasonic: a rest
+  if (wave) return smooth(on);
   if (!on) return .5f;
   float v = 0; for (int i = 0; i < 4; i++) v += ((clk + i * 6 - t2start) % t2rel) < t2rel / 2 ? .25f : 0; return v;
 }
@@ -139,7 +124,7 @@ static void out8(u16 p, u8 v) {                              // 3D4h, 3D5h, 3D8h
     case 0x43: t0hi = t2hi = 0; break;
     case 0x40: if (!t0hi) t0tmp = v; else { t0rel = t0tmp | v << 8; if (!t0rel) t0rel = 65536; nextT0 = clk + t0rel; recalc(); } t0hi ^= 1; break;
     case 0x42: if (!t2hi) t2tmp = v; else { t2rel = t2tmp | v << 8; if (!t2rel) t2rel = 65536; t2start = clk; } t2hi ^= 1; break;
-    case 0x61: if (((p61 & 3) == 2) != ((v & 3) == 2)) flipped((v & 3) == 2); p61 = v; break;
+    case 0x61: p61 = v; break;
     case 0x201: joyT = clk; break;
     case 0x3D9: r3d9 = v; break;
   }
@@ -360,7 +345,7 @@ X void boot() {                                              // resets the machi
   for (int i = 0; i < 256; i++) { u32 a = 0xFE000 + i * 4; M[a] = 0xF1; M[a + 1] = 0xCF; *(u16 *)(M + i * 4) = 0xE000 + i * 4; *(u16 *)(M + i * 4 + 2) = 0xF000; }
   M[0x8000] = 0xCD; M[0x8001] = 0x20;                        // PSP: the game exits through INT 20h
   s[DS] = s[ES] = 0x800; s[CS] = 0x810; ip = 0; s[SS] = 0x1BFA; r[SP] = 0x3F8; iff = 1; cf = zf = sf = df = of = 0;
-  irr = isr = 0; clk = copyT = chartT = 0; due = 0; nextLine = 76; nextT0 = 65536; nextAu = 24; line = 0; t0rel = 65536; t0hi = 0; p61 = 0; f0 = f1 = 0; kh = kt = 0; kNext = 0; exited = 0; lastUnknown = 0; abn = 0; gfx = 0; recalc();
+  irr = isr = 0; clk = copyT = chartT = 0; due = 0; nextLine = 76; nextT0 = 65536; nextAu = 24; line = 0; t0rel = 65536; t0hi = 0; p61 = 0; kh = kt = 0; kNext = 0; exited = 0; lastUnknown = 0; abn = 0; gfx = 0; recalc();
   for (u32 i = 0; i < sizeof BIN; i++) M[0x8100 + i] = BIN[i];   // 0810:0000
 }
 X u32 run(u32 us) {                                          // run for this many microseconds of machine time
